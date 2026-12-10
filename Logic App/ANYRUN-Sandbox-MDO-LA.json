@@ -1,0 +1,564 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "analysis_env_os": {
+      "type": "string",
+      "defaultValue": "windows"
+    },
+    "analysis_opt_timeout": {
+      "type": "int",
+      "defaultValue": 120
+    },
+    "analysis_opt_privacy_type": {
+      "type": "string",
+      "defaultValue": "owner"
+    },
+    "analysis_opt_automated_interactivity": {
+      "type": "bool",
+      "defaultValue": true
+    },
+    "analysis_opt_auto_delete_after": {
+      "type": "string",
+      "defaultValue": ""
+    },
+    "analysis_env_locale": {
+      "type": "string",
+      "defaultValue": "en-US"
+    },
+    "analysis_opt_network_connect": {
+      "type": "bool",
+      "defaultValue": true
+    },
+    "analysis_opt_network_fakenet": {
+      "type": "bool",
+      "defaultValue": false
+    },
+    "analysis_opt_network_tor": {
+      "type": "bool",
+      "defaultValue": false
+    },
+    "analysis_opt_network_geo": {
+      "type": "string",
+      "defaultValue": "fastest"
+    },
+    "analysis_opt_network_mitm": {
+      "type": "bool",
+      "defaultValue": false
+    },
+    "analysis_opt_network_residential_proxy": {
+      "type": "bool",
+      "defaultValue": false
+    },
+    "analysis_opt_network_residential_proxy_geo": {
+      "type": "string",
+      "defaultValue": "fastest"
+    },
+    "analysis_obj_ext_extension": {
+      "type": "bool",
+      "defaultValue": true
+    },
+    "analysis_user_tags": {
+      "type": "string",
+      "defaultValue": ""
+    },
+    "analysis_windows_env_version": {
+      "type": "string",
+      "defaultValue": "10"
+    },
+    "analysis_windows_env_bitness": {
+      "type": "int",
+      "defaultValue": 64
+    },
+    "analysis_windows_env_type": {
+      "type": "string",
+      "defaultValue": "complete"
+    },
+    "analysis_windows_obj_ext_startfolder": {
+      "type": "string",
+      "defaultValue": "temp"
+    },
+    "analysis_windows_obj_ext_cmd": {
+      "type": "string",
+      "defaultValue": ""
+    },
+    "analysis_windows_obj_force_elevation": {
+      "type": "bool",
+      "defaultValue": false
+    },
+    "analysis_windows_obj_ext_browser": {
+      "type": "string",
+      "defaultValue": "Microsoft Edge"
+    },
+    "analysis_env_version": {
+      "type": "string",
+      "defaultValue": "ubuntu"
+    },
+    "analysis_linux_obj_ext_startfolder": {
+      "type": "string",
+      "defaultValue": "temp"
+    },
+    "analysis_linux_obj_ext_cmd": {
+      "type": "string",
+      "defaultValue": ""
+    },
+    "analysis_linux_run_as_root": {
+      "type": "bool",
+      "defaultValue": false
+    },
+    "analysis_linux_obj_ext_browser": {
+      "type": "string",
+      "defaultValue": "Google Chrome"
+    },
+    "triggerMode": {
+      "type": "string",
+      "defaultValue": "alerts",
+      "allowedValues": [
+        "alerts",
+        "comment"
+      ]
+    },
+    "analysisTargets": {
+      "type": "array",
+      "defaultValue": [
+        "email"
+      ]
+    },
+    "alertTitles": {
+      "type": "array",
+      "defaultValue": []
+    },
+    "alertSeverities": {
+      "type": "array",
+      "defaultValue": []
+    },
+    "mailDirections": {
+      "type": "array",
+      "defaultValue": []
+    },
+    "maxObjectsPerAlert": {
+      "type": "int",
+      "defaultValue": 5,
+      "minValue": 1,
+      "maxValue": 100
+    },
+    "urlExclusionRegex": {
+      "type": "array",
+      "defaultValue": []
+    },
+    "pollWorkflowName": {
+      "type": "string"
+    },
+    "functionBaseUrl": {
+      "type": "string"
+    },
+    "functionKey": {
+      "type": "securestring"
+    },
+    "instanceName": {
+      "type": "string"
+    },
+    "location": {
+      "type": "string"
+    },
+    "workflowState": {
+      "type": "string",
+      "defaultValue": "Enabled",
+      "allowedValues": [
+        "Enabled",
+        "Disabled"
+      ]
+    },
+    "pollIntervalMinutes": {
+      "type": "int",
+      "defaultValue": 5,
+      "minValue": 1,
+      "maxValue": 60
+    },
+    "incidentComments": {
+      "type": "bool",
+      "defaultValue": true
+    },
+    "incidentTags": {
+      "type": "bool",
+      "defaultValue": true
+    },
+    "lookbackHours": {
+      "type": "int",
+      "defaultValue": 24,
+      "minValue": 1,
+      "maxValue": 168
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Logic/workflows",
+      "apiVersion": "2019-05-01",
+      "name": "[parameters('pollWorkflowName')]",
+      "location": "[parameters('location')]",
+      "tags": {
+        "AnyRunConnector": "MDO",
+        "AnyRunInstance": "[parameters('instanceName')]",
+        "AnyRunWorkflow": "Schedule"
+      },
+      "properties": {
+        "state": "[parameters('workflowState')]",
+        "definition": {
+          "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+          "contentVersion": "1.0.0.0",
+          "parameters": {
+            "functionBaseUrl": {
+              "type": "String"
+            },
+            "functionKey": {
+              "type": "SecureString"
+            }
+          },
+          "triggers": {
+            "Recurrence": {
+              "type": "Recurrence",
+              "recurrence": {
+                "frequency": "Hour",
+                "interval": 1
+              },
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "runs": 1,
+                  "maximumWaitingRuns": 10
+                }
+              }
+            }
+          },
+          "actions": {
+            "ANY.RUN_general_analysis_options": {
+              "type": "InitializeVariable",
+              "inputs": {
+                "variables": [
+                  {
+                    "name": "env_os",
+                    "type": "string",
+                    "value": "[parameters('analysis_env_os')]"
+                  },
+                  {
+                    "name": "opt_timeout",
+                    "type": "integer",
+                    "value": "[parameters('analysis_opt_timeout')]"
+                  },
+                  {
+                    "name": "opt_privacy_type",
+                    "type": "string",
+                    "value": "[parameters('analysis_opt_privacy_type')]"
+                  },
+                  {
+                    "name": "opt_automated_interactivity",
+                    "type": "boolean",
+                    "value": "[parameters('analysis_opt_automated_interactivity')]"
+                  },
+                  {
+                    "name": "opt_auto_delete_after",
+                    "type": "string",
+                    "value": "[parameters('analysis_opt_auto_delete_after')]"
+                  },
+                  {
+                    "name": "env_locale",
+                    "type": "string",
+                    "value": "[parameters('analysis_env_locale')]"
+                  },
+                  {
+                    "name": "opt_network_connect",
+                    "type": "boolean",
+                    "value": "[parameters('analysis_opt_network_connect')]"
+                  },
+                  {
+                    "name": "opt_network_fakenet",
+                    "type": "boolean",
+                    "value": "[parameters('analysis_opt_network_fakenet')]"
+                  },
+                  {
+                    "name": "opt_network_tor",
+                    "type": "boolean",
+                    "value": "[parameters('analysis_opt_network_tor')]"
+                  },
+                  {
+                    "name": "opt_network_geo",
+                    "type": "string",
+                    "value": "[parameters('analysis_opt_network_geo')]"
+                  },
+                  {
+                    "name": "opt_network_mitm",
+                    "type": "boolean",
+                    "value": "[parameters('analysis_opt_network_mitm')]"
+                  },
+                  {
+                    "name": "opt_network_residential_proxy",
+                    "type": "boolean",
+                    "value": "[parameters('analysis_opt_network_residential_proxy')]"
+                  },
+                  {
+                    "name": "opt_network_residential_proxy_geo",
+                    "type": "string",
+                    "value": "[parameters('analysis_opt_network_residential_proxy_geo')]"
+                  },
+                  {
+                    "name": "obj_ext_extension",
+                    "type": "boolean",
+                    "value": "[parameters('analysis_obj_ext_extension')]"
+                  },
+                  {
+                    "name": "user_tags",
+                    "type": "string",
+                    "value": "[parameters('analysis_user_tags')]"
+                  }
+                ]
+              },
+              "runAfter": {}
+            },
+            "ANY.RUN_Windows_analysis_options": {
+              "type": "InitializeVariable",
+              "inputs": {
+                "variables": [
+                  {
+                    "name": "windows_env_version",
+                    "type": "string",
+                    "value": "[parameters('analysis_windows_env_version')]"
+                  },
+                  {
+                    "name": "windows_env_bitness",
+                    "type": "integer",
+                    "value": "[parameters('analysis_windows_env_bitness')]"
+                  },
+                  {
+                    "name": "windows_env_type",
+                    "type": "string",
+                    "value": "[parameters('analysis_windows_env_type')]"
+                  },
+                  {
+                    "name": "windows_obj_ext_startfolder",
+                    "type": "string",
+                    "value": "[parameters('analysis_windows_obj_ext_startfolder')]"
+                  },
+                  {
+                    "name": "windows_obj_ext_cmd",
+                    "type": "string",
+                    "value": "[parameters('analysis_windows_obj_ext_cmd')]"
+                  },
+                  {
+                    "name": "windows_obj_force_elevation",
+                    "type": "boolean",
+                    "value": "[parameters('analysis_windows_obj_force_elevation')]"
+                  },
+                  {
+                    "name": "windows_obj_ext_browser",
+                    "type": "string",
+                    "value": "[parameters('analysis_windows_obj_ext_browser')]"
+                  }
+                ]
+              },
+              "runAfter": {
+                "ANY.RUN_general_analysis_options": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "ANY.RUN_Linux_analysis_options": {
+              "type": "InitializeVariable",
+              "inputs": {
+                "variables": [
+                  {
+                    "name": "env_version",
+                    "type": "string",
+                    "value": "[parameters('analysis_env_version')]"
+                  },
+                  {
+                    "name": "linux_obj_ext_startfolder",
+                    "type": "string",
+                    "value": "[parameters('analysis_linux_obj_ext_startfolder')]"
+                  },
+                  {
+                    "name": "linux_obj_ext_cmd",
+                    "type": "string",
+                    "value": "[parameters('analysis_linux_obj_ext_cmd')]"
+                  },
+                  {
+                    "name": "linux_run_as_root",
+                    "type": "boolean",
+                    "value": "[parameters('analysis_linux_run_as_root')]"
+                  },
+                  {
+                    "name": "linux_obj_ext_browser",
+                    "type": "string",
+                    "value": "[parameters('analysis_linux_obj_ext_browser')]"
+                  }
+                ]
+              },
+              "runAfter": {
+                "ANY.RUN_Windows_analysis_options": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "MDO_source_and_object_settings": {
+              "type": "InitializeVariable",
+              "inputs": {
+                "variables": [
+                  {
+                    "name": "trigger_mode",
+                    "type": "string",
+                    "value": "[parameters('triggerMode')]"
+                  },
+                  {
+                    "name": "analysis_targets",
+                    "type": "array",
+                    "value": "[parameters('analysisTargets')]"
+                  },
+                  {
+                    "name": "max_objects_per_alert",
+                    "type": "integer",
+                    "value": "[parameters('maxObjectsPerAlert')]"
+                  },
+                  {
+                    "name": "url_exclusion_regex",
+                    "type": "array",
+                    "value": "[parameters('urlExclusionRegex')]"
+                  },
+                  {
+                    "name": "poll_interval_minutes",
+                    "type": "integer",
+                    "value": "[parameters('pollIntervalMinutes')]"
+                  },
+                  {
+                    "name": "lookback_hours",
+                    "type": "integer",
+                    "value": "[parameters('lookbackHours')]"
+                  },
+                  {
+                    "name": "incident_comments",
+                    "type": "boolean",
+                    "value": "[parameters('incidentComments')]"
+                  },
+                  {
+                    "name": "incident_tags",
+                    "type": "boolean",
+                    "value": "[parameters('incidentTags')]"
+                  }
+                ]
+              },
+              "runAfter": {
+                "ANY.RUN_Linux_analysis_options": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "MDO_alert_filters": {
+              "type": "InitializeVariable",
+              "inputs": {
+                "variables": [
+                  {
+                    "name": "alert_titles",
+                    "type": "array",
+                    "value": "[parameters('alertTitles')]"
+                  },
+                  {
+                    "name": "alert_severities",
+                    "type": "array",
+                    "value": "[parameters('alertSeverities')]"
+                  },
+                  {
+                    "name": "mail_directions",
+                    "type": "array",
+                    "value": "[parameters('mailDirections')]"
+                  }
+                ]
+              },
+              "runAfter": {
+                "MDO_source_and_object_settings": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Save_configuration": {
+              "type": "Http",
+              "inputs": {
+                "method": "POST",
+                "uri": "@concat(parameters('functionBaseUrl'), '/api/configuration')",
+                "headers": {
+                  "x-functions-key": "@parameters('functionKey')"
+                },
+                "body": {
+                  "trigger_mode": "@variables('trigger_mode')",
+                  "analysis_targets": "@variables('analysis_targets')",
+                  "max_objects_per_alert": "@variables('max_objects_per_alert')",
+                  "url_exclusion_regex": "@variables('url_exclusion_regex')",
+                  "poll_interval_minutes": "@variables('poll_interval_minutes')",
+                  "lookback_hours": "@variables('lookback_hours')",
+                  "incident_comments": "@variables('incident_comments')",
+                  "incident_tags": "@variables('incident_tags')",
+                  "alert_titles": "@variables('alert_titles')",
+                  "alert_severities": "@variables('alert_severities')",
+                  "mail_directions": "@variables('mail_directions')",
+                  "analysis_options": {
+                    "env_os": "@variables('env_os')",
+                    "opt_timeout": "@variables('opt_timeout')",
+                    "opt_privacy_type": "@variables('opt_privacy_type')",
+                    "opt_automated_interactivity": "@variables('opt_automated_interactivity')",
+                    "opt_auto_delete_after": "@variables('opt_auto_delete_after')",
+                    "env_locale": "@variables('env_locale')",
+                    "opt_network_connect": "@variables('opt_network_connect')",
+                    "opt_network_fakenet": "@variables('opt_network_fakenet')",
+                    "opt_network_tor": "@variables('opt_network_tor')",
+                    "opt_network_geo": "@variables('opt_network_geo')",
+                    "opt_network_mitm": "@variables('opt_network_mitm')",
+                    "opt_network_residential_proxy": "@variables('opt_network_residential_proxy')",
+                    "opt_network_residential_proxy_geo": "@variables('opt_network_residential_proxy_geo')",
+                    "obj_ext_extension": "@variables('obj_ext_extension')",
+                    "user_tags": "@variables('user_tags')",
+                    "windows_env_version": "@variables('windows_env_version')",
+                    "windows_env_bitness": "@variables('windows_env_bitness')",
+                    "windows_env_type": "@variables('windows_env_type')",
+                    "windows_obj_ext_startfolder": "@variables('windows_obj_ext_startfolder')",
+                    "windows_obj_ext_cmd": "@variables('windows_obj_ext_cmd')",
+                    "windows_obj_force_elevation": "@variables('windows_obj_force_elevation')",
+                    "windows_obj_ext_browser": "@variables('windows_obj_ext_browser')",
+                    "env_version": "@variables('env_version')",
+                    "linux_obj_ext_startfolder": "@variables('linux_obj_ext_startfolder')",
+                    "linux_obj_ext_cmd": "@variables('linux_obj_ext_cmd')",
+                    "linux_run_as_root": "@variables('linux_run_as_root')",
+                    "linux_obj_ext_browser": "@variables('linux_obj_ext_browser')"
+                  }
+                }
+              },
+              "runAfter": {
+                "MDO_alert_filters": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              },
+              "operationOptions": "DisableAsyncPattern"
+            }
+          },
+          "outputs": {}
+        },
+        "parameters": {
+          "functionBaseUrl": {
+            "value": "[parameters('functionBaseUrl')]"
+          },
+          "functionKey": {
+            "value": "[parameters('functionKey')]"
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "settingsWorkflow": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.Logic/workflows', parameters('pollWorkflowName'))]"
+    }
+  }
+}
