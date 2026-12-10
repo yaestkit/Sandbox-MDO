@@ -113,6 +113,30 @@
             "options": {
               "hideConfirmation": false
             }
+          },
+          {
+            "name": "defenderIndicatorAction",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Indicator action",
+            "defaultValue": "Audit (alert on match)",
+            "toolTip": "Audit and Block require Defender for Endpoint and the WindowsDefenderATP Ti.ReadWrite.All application permission.",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Audit (alert on match)",
+                  "value": "Audit"
+                },
+                {
+                  "label": "Block",
+                  "value": "Block"
+                },
+                {
+                  "label": "Do not import IOCs",
+                  "value": "Disabled"
+                }
+              ]
+            }
           }
         ]
       },
@@ -200,6 +224,7 @@
       "clientId": "[steps('credentials').clientId]",
       "clientSecret": "[steps('credentials').clientSecret]",
       "anyrunApiKey": "[steps('credentials').anyrunApiKey]",
+      "defenderIndicatorAction": "[steps('credentials').defenderIndicatorAction]",
       "triggerMode": "[steps('analysis').triggerMode]",
       "analysisTarget": "[if(equals(steps('analysis').targets.email, true), 'email', if(equals(steps('analysis').targets.urls, true), if(equals(steps('analysis').targets.attachments, true), 'urlsAndAttachments', 'urls'), if(equals(steps('analysis').targets.attachments, true), 'attachments', 'email')))]",
       "pollIntervalMinutes": "[int(if(empty(coalesce(steps('analysis').pollInterval, '')), if(equals(steps('analysis').triggerMode, 'comment'), '1', '5'), steps('analysis').pollInterval))]"

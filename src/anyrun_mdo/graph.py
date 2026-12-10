@@ -1,4 +1,3 @@
-import os
 import re
 import time
 from datetime import datetime, timedelta, timezone
@@ -11,6 +10,7 @@ from urllib.parse import quote, urlencode, urlsplit
 import requests
 
 from .config import MAX_INPUT_BYTES
+from .entra import client_credentials
 from .retry import retry_delay
 
 
@@ -79,17 +79,7 @@ class GraphClient:
             return self.token_provider()
         if self._token and time.monotonic() < self._expires:
             return self._token
-        tenant = self.settings.tenant
-        if not re.fullmatch(r'[a-fA-F0-9-]{36}', tenant):
-            raise ValueError('AzureTenantID must be the tenant GUID')
-        client = os.environ.get('AzureClientID', '')
-        secret = os.environ.get('AzureClientSecret', '')
-        if not client or not secret:
-            raise ValueError('AzureClientID and AzureClientSecret are required')
-        response = self.session.post(f'https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token',
-            data={'grant_type': 'client_credentials', 'client_id': client, 'client_secret': secret,
-                  'scope': 'https://graph.microsoft.com/.default'},
-            timeout=(5, 15), allow_redirects=False)
+        response = client_credentials(self.session, self.settings.tenant, 'https://graph.microsoft.com/.default')
         if response.status_code != 200:
             raise GraphError(response.status_code, retry_delay(response.headers.get('Retry-After')))
         data = response.json()

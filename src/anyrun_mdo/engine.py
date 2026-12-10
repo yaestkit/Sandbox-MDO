@@ -14,6 +14,7 @@ from .analysis_options import for_artifact
 from .api_errors import SandboxAPIError, SubmissionRejected
 from .artifacts import basename, display_url, fingerprint
 from .config import MAX_INPUT_BYTES
+from .endpoint_indicators import IMPORT_COMMENT, flush_indicator_import
 from .formatting import get_anyrun_base_domain, get_task_url, redact_url_queries, sanitize_error_text
 from .graph import GraphError, MDO
 from .incidents import flush_incidents, sibling
@@ -194,7 +195,11 @@ class Engine:
             if analysis.get("task_uuid") and self.release_input(state):
                 session.save()
 
-            deliveries = (self.flush(session), flush_incidents(self.settings, self.graph, self.store, session))
+            deliveries = (
+                flush_indicator_import(self.settings, session),
+                self.flush(session),
+                flush_incidents(self.settings, self.graph, self.store, session),
+            )
             due = [scheduled for scheduled in deliveries if scheduled is not None]
             if analysis.get("enriched"):
                 if due:
@@ -269,7 +274,10 @@ class Engine:
                 session.check, deadline, submission_deadline=submission_deadline,
                 linux="env_os" in state["options"],
             ) as connector:
-                process_analysis(state, connector, checkpoint, deadline=deadline, file_bytes=file_bytes, sha256=digest)
+                process_analysis(
+                    state, connector, checkpoint, deadline=deadline, file_bytes=file_bytes, sha256=digest,
+                    indicator_action=self.settings.defender_indicator_action,
+                )
             state["state"] = "analyzed"
             state.pop("next_analysis_at", None)
             state.pop("progress", None)
@@ -319,7 +327,9 @@ class Engine:
             return "delivery_failed"
         if state.get("incident_delivery_errors"):
             return "completed_with_incident_errors"
-        if state.get("analysis", {}).get("ioc_error"):
+        analysis = state.get("analysis", {})
+        import_state = analysis.get("endpoint_indicator_import", {}).get("state")
+        if analysis.get("ioc_error") or import_state in {"failed", "completed_with_rejections"}:
             return "completed_with_ioc_errors"
         return "completed" if state.get("delivered") or state.get("incident_delivered") else "completed_local"
 
@@ -397,9 +407,10 @@ class Engine:
         messages = dict(state.get("messages", {}))
         if not self.settings.comments or not messages:
             return None
-        if ALERT_REOPEN_COMMENT in messages:
-            verdict = messages.pop(ALERT_REOPEN_COMMENT)
-            messages[ALERT_REOPEN_COMMENT] = verdict
+        for kind in (ALERT_REOPEN_COMMENT, IMPORT_COMMENT):
+            if kind in messages:
+                text = messages.pop(kind)
+                messages[kind] = text
         timestamp = int(time.time())
         if state.get("delivery_not_before", 0) > timestamp:
             return state["delivery_not_before"]
@@ -502,6 +513,10 @@ def public_status(state, details=False, alert_id=None):
         "next_check_at": state.get("next_check_at"),
     }
     result = {key: value for key, value in result.items() if value is not None}
+    if "endpoint_indicator_import" in analysis:
+        result["endpoint_indicator_import"] = {
+            key: value for key, value in analysis["endpoint_indicator_import"].items() if key != "pending"
+        }
     if details:
         messages = state.get("messages", {})
         result["messages"] = {

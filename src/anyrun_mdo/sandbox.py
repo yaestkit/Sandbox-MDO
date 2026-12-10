@@ -5,6 +5,7 @@ import time
 
 from .api_errors import SandboxAPIError, SandboxTransportError, SubmissionRejected
 from .artifacts import basename, display_url
+from .endpoint_indicators import plan_indicator_import
 from .formatting import (
     clear_indicators,
     generate_analysis_summary_comment,
@@ -43,7 +44,8 @@ class ReportPending(RuntimeError):
         self.progress = progress
 
 
-def process_analysis(state, connector, checkpoint, *, deadline, file_bytes=None, sha256=None):
+def process_analysis(state, connector, checkpoint, *, deadline, file_bytes=None, sha256=None,
+                     indicator_action="Disabled"):
     artifact = state["artifact"]
     options = state["options"]
     item = dict(state.get("analysis") or {})
@@ -125,6 +127,9 @@ def process_analysis(state, connector, checkpoint, *, deadline, file_bytes=None,
         else:
             item["indicators_count"] = len(indicators)
             messages = ioc_comments(indicators, COMMENT_TEXT_LIMIT)
+            delivery = plan_indicator_import(indicator_action, indicators)
+            if delivery:
+                item["endpoint_indicator_import"] = delivery
     item["enriched"] = True
     checkpoint("analysis_completed", item, messages)
 

@@ -13,6 +13,7 @@ MAX_INPUT_BYTES = 100_000_000
 ALERT_FILTER_FIELDS = ("alert_titles", "alert_severities", "mail_directions", "excluded_reporters")
 ALERT_SEVERITIES = {"unknown", "informational", "low", "medium", "high", "unknownfuturevalue"}
 MAIL_DIRECTIONS = {"inbound", "outbound", "intraorg"}
+DEFENDER_INDICATOR_ACTIONS = {"Audit", "Block", "Disabled"}
 RETIRED_SELECTION_SETTINGS = {
     "hunting", "lookback_email_days", "minimum_alert_age_minutes", "urp_attachments_only", "analyzed_email_urls",
 }
@@ -46,6 +47,7 @@ class Settings:
     alert_severities: tuple[str, ...] = ()
     mail_directions: tuple[str, ...] = ()
     excluded_reporters: tuple[str, ...] = ()
+    defender_indicator_action: str = "Disabled"
     options: dict = field(default_factory=lambda: {
         "env_version": "10",
         "opt_timeout": 120,
@@ -69,6 +71,7 @@ class Settings:
             poll_interval_minutes=int(os.environ.get("MDO_POLL_INTERVAL_MINUTES", "5")),
             lookback_hours=int(os.environ.get("MDO_LOOKBACK_HOURS", cls.lookback_hours)),
             max_pages=int(os.environ.get("MDO_MAX_PAGES", "20")),
+            defender_indicator_action=os.environ.get("DefenderIndicatorAction", "Disabled").strip(),
         )
         settings.options = merge_options(settings.options, options)
         return settings.validate()
@@ -90,6 +93,8 @@ class Settings:
 
         if self.trigger_mode not in {"alerts", "comment"}:
             raise ValueError("Invalid MDO_TRIGGER_MODE")
+        if self.defender_indicator_action not in DEFENDER_INDICATOR_ACTIONS:
+            raise ValueError("DefenderIndicatorAction must be Audit, Block or Disabled")
         if (
             not isinstance(self.analysis_targets, (tuple, list))
             or not self.analysis_targets
