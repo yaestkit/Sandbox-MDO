@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
-  "contentVersion": "0.7.27.0",
+  "contentVersion": "0.7.29.0",
   "parameters": {
     "analysis_env_os": {
       "type": "string",
@@ -291,7 +291,7 @@
         "linux_obj_ext_browser": "[parameters('analysis_linux_obj_ext_browser')]"
       }
     },
-    "artifactUri": "[if(empty(parameters('functionPackageUri')), 'https://raw.githubusercontent.com/yaestkit/Sandbox-MDO/azure-app-v0.7.27/azure-app/artifacts/ANYRUN-Sandbox-MDO-FA.zip', parameters('functionPackageUri'))]",
+    "artifactUri": "[if(empty(parameters('functionPackageUri')), 'https://raw.githubusercontent.com/yaestkit/Sandbox-MDO/azure-app-v0.7.29/azure-app/artifacts/ANYRUN-Sandbox-MDO-FA.zip', parameters('functionPackageUri'))]",
     "tags": {
       "AnyRunConnector": "MDO",
       "AnyRunInstance": "[parameters('instanceName')]"
@@ -464,7 +464,7 @@
             },
             {
               "name": "MDO_CONNECTOR_VERSION",
-              "value": "0.7.27"
+              "value": "0.7.29"
             },
             {
               "name": "MDO_INITIAL_CONFIGURATION",

@@ -1,8 +1,8 @@
 # Deploy ANY.RUN Sandbox for Microsoft Defender for Office 365
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#view/Microsoft_Azure_CreateUIDef/CustomDeploymentBlade/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fyaestkit%2FSandbox-MDO%2Fazure-app-v0.7.27%2Fazure-app%2Fazuredeploy.json/uiFormDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fyaestkit%2FSandbox-MDO%2Fazure-app-v0.7.27%2Fazure-app%2FuiFormDefinition.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fyaestkit%2FSandbox-MDO%2Fazure-app-v0.7.29%2Fazure-app%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fyaestkit%2FSandbox-MDO%2Fazure-app-v0.7.29%2Fazure-app%2FcreateUiDefinition.json)
 
-The button opens the deployment wizard in Azure Portal. The form, ARM template and Function ZIP are pinned to the same Git tag. Use [Advanced ARM deployment](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fyaestkit%2FSandbox-MDO%2Fazure-app-v0.7.27%2Fazure-app%2Fazuredeploy.json) if you need to supply overrides such as the ANY.RUN service domain or Application Insights.
+The button opens the same [deployment wizard](createUiDefinition.json) as the Marketplace package. The form, ARM template and Function ZIP are pinned to the same Git tag. Use [Advanced ARM deployment](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fyaestkit%2FSandbox-MDO%2Fazure-app-v0.7.29%2Fazure-app%2Fazuredeploy.json) if you need to supply overrides such as the ANY.RUN service domain or Application Insights.
 
 ## Before deploying
 
@@ -17,4 +17,4 @@ The button opens the deployment wizard in Azure Portal. The form, ARM template a
 3. Select **Review + create**. When deployment succeeds, confirm that Functions **discover**, **configuration** and **alert_status** are present. Open the Logic App Designer, change a setting, save the workflow and run **Apply settings** manually. Look for a successful **Save configuration** action in the Logic App run history.
 4. In `comment` mode, add `ANYRUN URL` to a Defender for Office 365 alert for a test message with a known URL. In `alerts` mode, create a fresh alert for a test message after activation. Verify that ANY.RUN received the expected object and that the result appears in Defender.
 
-The wizard uses the default ANY.RUN analysis profile. To preview the GitHub wizard, load [uiFormDefinition.json](uiFormDefinition.json) in the [Azure Form view sandbox](https://aka.ms/form/sandbox), or preview the Marketplace wizard by loading [createUiDefinition.json](createUiDefinition.json) in the [Create UI Definition Sandbox](https://portal.azure.com/#blade/Microsoft_Azure_CreateUIDef/SandboxBlade).
+The wizard uses the default ANY.RUN analysis profile. To preview it, paste the contents of [createUiDefinition.json](createUiDefinition.json) into the [Create UI Definition Sandbox](https://portal.azure.com/#blade/Microsoft_Azure_CreateUIDef/SandboxBlade) and select **Preview**.
