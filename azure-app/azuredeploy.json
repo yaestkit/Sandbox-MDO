@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
-  "contentVersion": "0.7.29.0",
+  "contentVersion": "0.7.31.0",
   "parameters": {
     "analysis_env_os": {
       "type": "string",
@@ -181,6 +181,13 @@
       "minValue": 1,
       "maxValue": 168
     },
+    "excludedReporters": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Email addresses to exclude when all reports for an alert were submitted by those addresses."
+      }
+    },
     "clientId": {
       "type": "string",
       "metadata": {
@@ -261,6 +268,7 @@
       "alert_titles": "[parameters('alertTitles')]",
       "alert_severities": "[parameters('alertSeverities')]",
       "mail_directions": "[parameters('mailDirections')]",
+      "excluded_reporters": "[parameters('excludedReporters')]",
       "analysis_options": {
         "env_os": "[parameters('analysis_env_os')]",
         "opt_timeout": "[parameters('analysis_opt_timeout')]",
@@ -291,7 +299,7 @@
         "linux_obj_ext_browser": "[parameters('analysis_linux_obj_ext_browser')]"
       }
     },
-    "artifactUri": "[if(empty(parameters('functionPackageUri')), 'https://raw.githubusercontent.com/yaestkit/Sandbox-MDO/azure-app-v0.7.29/azure-app/artifacts/ANYRUN-Sandbox-MDO-FA.zip', parameters('functionPackageUri'))]",
+    "artifactUri": "[if(empty(parameters('functionPackageUri')), 'https://raw.githubusercontent.com/yaestkit/Sandbox-MDO/azure-app-v0.7.31/azure-app/artifacts/ANYRUN-Sandbox-MDO-FA.zip', parameters('functionPackageUri'))]",
     "tags": {
       "AnyRunConnector": "MDO",
       "AnyRunInstance": "[parameters('instanceName')]"
@@ -464,7 +472,7 @@
             },
             {
               "name": "MDO_CONNECTOR_VERSION",
-              "value": "0.7.29"
+              "value": "0.7.31"
             },
             {
               "name": "MDO_INITIAL_CONFIGURATION",
@@ -797,6 +805,11 @@
                     "name": "mail_directions",
                     "type": "array",
                     "value": "[parameters('mailDirections')]"
+                  },
+                  {
+                    "name": "excluded_reporters",
+                    "type": "array",
+                    "value": "[parameters('excludedReporters')]"
                   }
                 ]
               },
@@ -854,7 +867,8 @@
                     "linux_obj_ext_cmd": "@variables('linux_obj_ext_cmd')",
                     "linux_run_as_root": "@variables('linux_run_as_root')",
                     "linux_obj_ext_browser": "@variables('linux_obj_ext_browser')"
-                  }
+                  },
+                  "excluded_reporters": "@variables('excluded_reporters')"
                 }
               },
               "runAfter": {
