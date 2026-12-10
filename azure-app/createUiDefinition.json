@@ -1,0 +1,264 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/0.1.2-preview/CreateUIDefinition.MultiVm.json#",
+  "handler": "Microsoft.Azure.CreateUIDef",
+  "version": "0.1.2-preview",
+  "parameters": {
+    "config": {
+      "isWizard": true,
+      "basics": {
+        "description": "Deploy ANY.RUN Sandbox analysis for Microsoft Defender for Office 365.",
+        "subscription": {
+          "resourceProviders": [
+            "Microsoft.Web",
+            "Microsoft.Storage",
+            "Microsoft.Logic"
+          ]
+        },
+        "location": {
+          "label": "Region",
+          "toolTip": "Choose a region that supports Azure Functions Flex Consumption.",
+          "resourceTypes": [
+            "Microsoft.Web/sites",
+            "Microsoft.Logic/workflows",
+            "Microsoft.Storage/storageAccounts"
+          ]
+        },
+        "resourceGroup": {
+          "allowExisting": false
+        }
+      }
+    },
+    "basics": [
+      {
+        "name": "instanceName",
+        "type": "Microsoft.Common.TextBox",
+        "label": "Instance name",
+        "defaultValue": "mdo",
+        "toolTip": "Used in the resource names for the connector.",
+        "constraints": {
+          "required": true,
+          "regex": "^[a-z0-9]{1,10}$",
+          "validationMessage": "Use 1–10 lowercase letters or digits."
+        }
+      },
+      {
+        "name": "flexRegions",
+        "type": "Microsoft.Solutions.ArmApiControl",
+        "request": {
+          "method": "GET",
+          "path": "[concat(subscription().id, '/providers/Microsoft.Web/geoRegions?sku=FlexConsumption&api-version=2025-05-01')]"
+        }
+      },
+      {
+        "name": "regionWarning",
+        "type": "Microsoft.Common.InfoBox",
+        "options": {
+          "style": "Error",
+          "text": "Flex Consumption support for this region has not been confirmed. Wait for the list to load or choose another region."
+        },
+        "visible": "[not(contains(map(coalesce(basics('flexRegions').value, parse('[]')), (region) => toLower(replace(region.name, ' ', ''))), location()))]"
+      }
+    ],
+    "steps": [
+      {
+        "name": "credentials",
+        "label": "Credentials",
+        "elements": [
+          {
+            "name": "entraRequirements",
+            "type": "Microsoft.Common.InfoBox",
+            "options": {
+              "style": "Info",
+              "text": "Use an existing Microsoft Entra app registration in the subscription's tenant. Grant Microsoft Graph application permissions and select Grant admin consent. Use SecurityAlert.ReadWrite.All for alerts and alert comments, Mail.Read for messages and attachments, and SecurityAnalyzedMessage.Read.All for URLs from analyzed emails. Incident comments or tags also require SecurityIncident.ReadWrite.All."
+            },
+            "visible": true
+          },
+          {
+            "name": "clientSecretInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "options": {
+              "style": "Info",
+              "text": "Enter the client secret Value from Certificates & secrets."
+            },
+            "visible": true
+          },
+          {
+            "name": "clientId",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Application (client) ID",
+            "toolTip": "Client ID of an existing Entra application in this subscription's tenant.",
+            "constraints": {
+              "required": true,
+              "regex": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+              "validationMessage": "Enter the application ID as a GUID."
+            }
+          },
+          {
+            "name": "clientSecret",
+            "type": "Microsoft.Common.PasswordBox",
+            "label": {
+              "password": "Client secret",
+              "confirmPassword": "Confirm client secret"
+            },
+            "toolTip": "Enter the secret value from the Entra app registration.",
+            "constraints": {
+              "required": true
+            },
+            "options": {
+              "hideConfirmation": false
+            }
+          },
+          {
+            "name": "anyrunApiKey",
+            "type": "Microsoft.Common.PasswordBox",
+            "label": {
+              "password": "ANY.RUN Sandbox API key",
+              "confirmPassword": "Confirm any.run sandbox api key"
+            },
+            "toolTip": "Enter your ANY.RUN Sandbox API key.",
+            "constraints": {
+              "required": true
+            },
+            "options": {
+              "hideConfirmation": false
+            }
+          },
+          {
+            "name": "anyrunBaseDomain",
+            "type": "Microsoft.Common.DropDown",
+            "label": "ANY.RUN service",
+            "defaultValue": "any.run",
+            "toolTip": "Use the domain that matches your ANY.RUN account.",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "any.run",
+                  "value": "any.run"
+                },
+                {
+                  "label": "anyrun.us",
+                  "value": "anyrun.us"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "analysis",
+        "label": "Analysis",
+        "elements": [
+          {
+            "name": "triggerMode",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Trigger mode",
+            "defaultValue": "Alerts",
+            "toolTip": "Process new Defender alerts automatically or wait for analyst commands in comments.",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Alerts",
+                  "value": "alerts"
+                },
+                {
+                  "label": "Comment",
+                  "value": "comment"
+                }
+              ]
+            }
+          },
+          {
+            "name": "analysisTarget",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Analysis targets",
+            "defaultValue": "Complete email",
+            "toolTip": "Used in Alerts mode and by the ANYRUN ANALYZE command.",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Complete email",
+                  "value": "email"
+                },
+                {
+                  "label": "URLs",
+                  "value": "urls"
+                },
+                {
+                  "label": "Attachments",
+                  "value": "attachments"
+                },
+                {
+                  "label": "URLs and attachments",
+                  "value": "urlsAndAttachments"
+                }
+              ]
+            }
+          },
+          {
+            "name": "incidentComments",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Post incident comments",
+            "defaultValue": "Enabled",
+            "toolTip": "When enabled, requires the SecurityIncident.ReadWrite.All Microsoft Graph application permission.",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Enabled",
+                  "value": "enabled"
+                },
+                {
+                  "label": "Disabled",
+                  "value": "disabled"
+                }
+              ]
+            }
+          },
+          {
+            "name": "incidentTags",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Add incident tags",
+            "defaultValue": "Enabled",
+            "toolTip": "When enabled, requires the SecurityIncident.ReadWrite.All Microsoft Graph application permission.",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Enabled",
+                  "value": "enabled"
+                },
+                {
+                  "label": "Disabled",
+                  "value": "disabled"
+                }
+              ]
+            }
+          },
+          {
+            "name": "enableMonitoring",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "Enable Application Insights",
+            "defaultValue": false,
+            "toolTip": "Creates Application Insights and a Log Analytics workspace. Azure Monitor charges may apply."
+          }
+        ]
+      }
+    ],
+    "outputs": {
+      "location": "[location()]",
+      "instanceName": "[basics('instanceName')]",
+      "clientId": "[steps('credentials').clientId]",
+      "clientSecret": "[steps('credentials').clientSecret]",
+      "anyrunApiKey": "[steps('credentials').anyrunApiKey]",
+      "anyrunBaseDomain": "[steps('credentials').anyrunBaseDomain]",
+      "triggerMode": "[steps('analysis').triggerMode]",
+      "analysisTarget": "[steps('analysis').analysisTarget]",
+      "incidentComments": "[steps('analysis').incidentComments]",
+      "incidentTags": "[steps('analysis').incidentTags]",
+      "enableMonitoring": "[steps('analysis').enableMonitoring]"
+    }
+  }
+}
