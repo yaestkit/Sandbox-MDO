@@ -1,8 +1,8 @@
 # Deploy ANY.RUN Sandbox for Microsoft Defender for Office 365
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fyaestkit%2FSandbox-MDO%2Fazure-app-v0.7.31%2Fazure-app%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fyaestkit%2FSandbox-MDO%2Fazure-app-v0.7.31%2Fazure-app%2FcreateUiDefinition.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fyaestkit%2FSandbox-MDO%2Fazure-app-v0.7.32%2Fazure-app%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fyaestkit%2FSandbox-MDO%2Fazure-app-v0.7.32%2Fazure-app%2FcreateUiDefinition.json)
 
-The button opens the same [deployment wizard](createUiDefinition.json) as the Marketplace package. The form, ARM template and Function ZIP are pinned to the same Git tag. Use [Advanced ARM deployment](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fyaestkit%2FSandbox-MDO%2Fazure-app-v0.7.31%2Fazure-app%2Fazuredeploy.json) if you need to supply overrides such as the ANY.RUN service domain or Application Insights.
+The button opens the same [deployment wizard](createUiDefinition.json) as the Marketplace package. The form, ARM template and Function ZIP are pinned to the same Git tag. Use [Advanced ARM deployment](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fyaestkit%2FSandbox-MDO%2Fazure-app-v0.7.32%2Fazure-app%2Fazuredeploy.json) if you need to supply overrides such as the ANY.RUN service domain or Application Insights.
 
 ## Before deploying
 

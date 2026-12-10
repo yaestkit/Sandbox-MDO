@@ -188,6 +188,13 @@
       "defaultValue": 24,
       "minValue": 1,
       "maxValue": 168
+    },
+    "excludedReporters": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Email addresses to exclude when all reports for an alert were submitted by those addresses."
+      }
     }
   },
   "resources": [
@@ -467,6 +474,11 @@
                     "name": "mail_directions",
                     "type": "array",
                     "value": "[parameters('mailDirections')]"
+                  },
+                  {
+                    "name": "excluded_reporters",
+                    "type": "array",
+                    "value": "[parameters('excludedReporters')]"
                   }
                 ]
               },
@@ -524,7 +536,8 @@
                     "linux_obj_ext_cmd": "@variables('linux_obj_ext_cmd')",
                     "linux_run_as_root": "@variables('linux_run_as_root')",
                     "linux_obj_ext_browser": "@variables('linux_obj_ext_browser')"
-                  }
+                  },
+                  "excluded_reporters": "@variables('excluded_reporters')"
                 }
               },
               "runAfter": {

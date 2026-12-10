@@ -1,6 +1,7 @@
 """Store the Logic App profile and dispatch explicit alert requests."""
 
 import json
+import os
 import re
 import uuid
 from dataclasses import replace
@@ -65,7 +66,7 @@ class Coordinator:
         self.jobs = jobs if jobs is not None else from_env()
         self.key = fingerprint("ANYRUN-MDO-configuration", base.tenant)
 
-    def save_configuration(self, data):
+    def _new_profile(self, data):
         settings = configured(self.base, data, saving=True)
         data = {key: value for key, value in data.items() if key not in LEGACY_FIELDS}
         if "trigger_mode" in data:
@@ -80,6 +81,12 @@ class Coordinator:
         }
         if settings.trigger_mode != self.base.trigger_mode:
             profile["trigger_activated_at"] = timestamp
+        return profile
+
+    def save_configuration(self, data):
+        profile = self._new_profile(data)
+        data = profile["configuration"]
+        timestamp = profile["configured_at"]
         if self.profiles.create(self.key, profile):
             return profile
         with self.profiles.job(self.key) as session:
@@ -99,6 +106,10 @@ class Coordinator:
 
     def profile_and_settings(self):
         profile = self.profiles.get(self.key)
+        if profile is None and (initial := os.environ.get("MDO_INITIAL_CONFIGURATION")):
+            candidate = self._new_profile(json.loads(initial))
+            # Only seed a missing profile. A concurrent Designer save takes precedence.
+            profile = candidate if self.profiles.create(self.key, candidate) else self.profiles.get(self.key)
         if not profile or profile.get("tenant") != self.base.tenant:
             raise ValueError("Logic App configuration has not been initialized")
         settings = configured(self.base, profile.get("configuration"))

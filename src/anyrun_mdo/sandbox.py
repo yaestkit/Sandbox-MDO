@@ -18,6 +18,8 @@ from .store import now
 REQUEST_TIMEOUT_SECONDS = 60
 SUBMIT_TIMEOUT_SECONDS = 300
 EXPLICIT_REJECTIONS = {400, 401, 403, 413, 422, 429}
+ALERT_REOPEN_COMMENT = "status_reopened"
+REOPEN_VERDICTS = {"malicious", "malicious activity", "suspicious", "suspicious activity"}
 
 
 class RecoveryRequired(RuntimeError):
@@ -108,7 +110,11 @@ def process_analysis(state, connector, checkpoint, *, deadline, file_bytes=None,
         summary = generate_analysis_summary_comment(
             evidence, item["verdict"], item.get("threat_score"), item["task_url"],
         )
-        checkpoint("verdict_received", item, {"summary": summary})
+        messages = {"summary": summary}
+        verdict = str(item["verdict"]).strip()
+        if verdict.casefold() in REOPEN_VERDICTS:
+            messages[ALERT_REOPEN_COMMENT] = verdict
+        checkpoint("verdict_received", item, messages)
 
     messages = {}
     if "indicators_count" not in item:

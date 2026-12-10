@@ -46,12 +46,16 @@ class Artifact:
         return fingerprint(self.kind, self.value if self.kind == "url" else self.digest)
 
 
-def message_evidence(alert):
+def evidence_of_type(alert, evidence_type):
     evidence = alert.get("evidence")
     if not isinstance(evidence, list):
         return []
     return [
         item for item in evidence
         if isinstance(item, dict)
-        and str(item.get("@odata.type", "")).rsplit(".", 1)[-1] == "analyzedMessageEvidence"
+        and str(item.get("@odata.type", "")).rsplit(".", 1)[-1] == evidence_type
     ]
+
+
+def message_evidence(alert):
+    return evidence_of_type(alert, "analyzedMessageEvidence")

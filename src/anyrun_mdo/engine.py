@@ -15,10 +15,11 @@ from .api_errors import SandboxAPIError, SubmissionRejected
 from .artifacts import basename, display_url, fingerprint
 from .config import MAX_INPUT_BYTES
 from .formatting import get_anyrun_base_domain, get_task_url, redact_url_queries, sanitize_error_text
-from .graph import GraphError
-from .incidents import flush_incidents
+from .graph import GraphError, MDO
+from .incidents import flush_incidents, sibling
 from .retry import delivery_delay
 from .sandbox import (
+    ALERT_REOPEN_COMMENT,
     SUBMIT_TIMEOUT_SECONDS,
     RecoveryRequired,
     ReportPending,
@@ -352,11 +353,53 @@ class Engine:
             guard=guard,
         )
 
+    def _apply_alert_reopen(self, session, alert_id):
+        state = session.data
+        reopens = state.setdefault("alert_reopens", {})
+        previous = reopens.get(alert_id)
+        if previous in {"skipped", "reopened", "observed_in_progress"}:
+            return previous
+
+        # Serialize status changes from different objects in the same alert.
+        records = sibling(self.store, "profiles")
+        key = fingerprint("ANYRUN-MDO-alert-reopen", self.settings.tenant, alert_id)
+        records.create(key, {"alert_id": alert_id})
+        with records.job(key) as record:
+            alert = self.graph.alert(alert_id)
+            if alert.get("serviceSource") != MDO:
+                raise ValueError("Refusing to reopen a non-MDO alert")
+            status = alert.get("status")
+            if status == "resolved":
+                record.data["job_id"] = state["job_id"]
+                record.save()
+                reopens[alert_id] = "patch_pending"
+                session.save()
+                record.check()
+                try:
+                    self.graph.reopen_alert(alert_id)
+                except GraphError as error:
+                    if 400 <= error.status < 500 and error.status != 408:
+                        reopens.pop(alert_id)
+                        session.save()
+                    raise
+                outcome = "reopened"
+            elif (status == "inProgress" and previous == "patch_pending"
+                  and record.data.get("job_id") == state["job_id"]):
+                outcome = "observed_in_progress"
+            else:
+                outcome = "skipped"
+            reopens[alert_id] = outcome
+            session.save()
+        return outcome
+
     def flush(self, session):
         state = session.data
-        messages = state.get("messages", {})
+        messages = dict(state.get("messages", {}))
         if not self.settings.comments or not messages:
             return None
+        if ALERT_REOPEN_COMMENT in messages:
+            verdict = messages.pop(ALERT_REOPEN_COMMENT)
+            messages[ALERT_REOPEN_COMMENT] = verdict
         timestamp = int(time.time())
         if state.get("delivery_not_before", 0) > timestamp:
             return state["delivery_not_before"]
@@ -378,15 +421,29 @@ class Engine:
                     continue
                 session.check()
                 try:
+                    if kind == ALERT_REOPEN_COMMENT:
+                        outcome = self._apply_alert_reopen(session, alert_id)
+                        if outcome == "skipped":
+                            continue
+                        if outcome == "reopened":
+                            text = f"ANY.RUN changed this alert from Resolved to In progress because the Sandbox verdict was {text}."
+                        else:
+                            text = f"Defender reports this alert is In progress after ANY.RUN requested reopening based on a Sandbox verdict of {text}."
                     self.graph.comment_once(alert_id, text, marker)
                 except Exception as error:
                     attempts = retry.get("attempts", 0) + 1
                     status = error.status if isinstance(error, GraphError) else None
-                    permanent = status in {400, 401, 403, 404}
+                    permanent = status in {400, 401, 403, 404} or (
+                        kind == ALERT_REOPEN_COMMENT and isinstance(error, ValueError)
+                    )
                     scheduled = int(time.time()) + delivery_delay(attempts, getattr(error, "retry_after", 0))
                     if permanent or attempts >= DELIVERY_ATTEMPTS:
+                        if kind == ALERT_REOPEN_COMMENT:
+                            reason = "graph_alert_reopen_rejected" if permanent else "alert_reopen_retry_limit"
+                        else:
+                            reason = "graph_comment_rejected" if permanent else "comment_retry_limit"
                         failures[alert_id] = {
-                            "reason": "graph_comment_rejected" if permanent else "comment_retry_limit",
+                            "reason": reason,
                             "http_status": status,
                             "attempts": attempts,
                         }

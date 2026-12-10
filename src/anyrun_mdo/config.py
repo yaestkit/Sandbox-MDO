@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from .analysis_options import merge_options, normalize
 
 MAX_INPUT_BYTES = 100_000_000
-ALERT_FILTER_FIELDS = ("alert_titles", "alert_severities", "mail_directions")
+ALERT_FILTER_FIELDS = ("alert_titles", "alert_severities", "mail_directions", "excluded_reporters")
 ALERT_SEVERITIES = {"unknown", "informational", "low", "medium", "high", "unknownfuturevalue"}
 MAIL_DIRECTIONS = {"inbound", "outbound", "intraorg"}
 RETIRED_SELECTION_SETTINGS = {
@@ -45,6 +45,7 @@ class Settings:
     alert_titles: tuple[str, ...] = ()
     alert_severities: tuple[str, ...] = ()
     mail_directions: tuple[str, ...] = ()
+    excluded_reporters: tuple[str, ...] = ()
     options: dict = field(default_factory=lambda: {
         "env_version": "10",
         "opt_timeout": 120,
@@ -84,6 +85,8 @@ class Settings:
             raise ValueError("Invalid alert severity")
         if set(self.mail_directions) - MAIL_DIRECTIONS:
             raise ValueError("Mail direction must be inbound, outbound or intraorg")
+        if any(not re.fullmatch(r"[^@\s]+@[^@\s]+", address) for address in self.excluded_reporters):
+            raise ValueError("Excluded reporters must be email addresses")
 
         if self.trigger_mode not in {"alerts", "comment"}:
             raise ValueError("Invalid MDO_TRIGGER_MODE")

@@ -8,7 +8,7 @@ import time
 
 from requests import RequestException
 
-from .artifacts import fingerprint, message_evidence
+from .artifacts import evidence_of_type, fingerprint, message_evidence
 from .comment_commands import analysis_commands
 from .config import ALERT_FILTER_FIELDS, MAIL_DIRECTIONS, RETIRED_SELECTION_SETTINGS
 from .engine import Engine, public_status
@@ -185,8 +185,7 @@ def _request_selection_settings(settings, state, jobs):
 
 def _validate_selection_settings(settings, snapshot):
     fields = set(SELECTION_FIELDS)
-    fields_with_filters = fields | set(ALERT_FILTER_FIELDS)
-    if not isinstance(snapshot, dict) or set(snapshot) not in (fields, fields_with_filters):
+    if not isinstance(snapshot, dict) or not fields <= set(snapshot) <= fields.union(ALERT_FILTER_FIELDS):
         raise ValueError('Invalid saved selection settings')
     if not isinstance(snapshot['options'], dict):
         raise ValueError('Invalid saved selection settings')
@@ -202,6 +201,10 @@ def _filter_alert(settings, alert):
     for field, allowed in (('title', settings.alert_titles), ('severity', settings.alert_severities)):
         if allowed and _normalized(alert.get(field)) not in allowed:
             return alert, 'alert_' + field + '_filtered', False
+    if settings.excluded_reporters:
+        reports = evidence_of_type(alert, 'submissionMailEvidence')
+        if reports and all(_normalized(report.get('submitter')) in settings.excluded_reporters for report in reports):
+            return alert, 'alert_reporter_excluded', False
     if not settings.mail_directions:
         return alert, None, False
 

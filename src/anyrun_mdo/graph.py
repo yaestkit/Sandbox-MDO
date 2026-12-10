@@ -316,6 +316,11 @@ class GraphClient:
             raise ValueError('Refusing to comment on a non-MDO alert')
         self._comment_once('/security/alerts_v2/' + quote(alert_id, safe=''), alert, text, marker)
 
+    def reopen_alert(self, alert_id):
+        alert = self.request('PATCH', '/security/alerts_v2/' + quote(alert_id, safe=''), json={'status': 'inProgress'})
+        if alert.get('status') != 'inProgress':
+            raise RuntimeError('Microsoft Graph did not confirm the new alert status')
+
     def incident(self, incident_id):
         if not isinstance(incident_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,200}', incident_id):
             raise ValueError('Invalid incident ID')
