@@ -3,6 +3,7 @@
 import json
 import logging
 import time
+import typing
 from http import HTTPStatus
 from itertools import islice
 
@@ -22,6 +23,9 @@ from anyrun_mdo.orchestration import (
     project_alert_run,
 )
 from anyrun_mdo.store import Busy, defer_for_profile, from_env, valid_key
+
+# Azure Functions rejects built-in list[str] when indexing queue output bindings.
+QueueOutput = func.Out[typing.List[str]]  # noqa: UP006
 
 MAX_CURSOR_LENGTH = 8192
 MAX_OFFSET = 100000
@@ -70,9 +74,7 @@ def _discover_alerts(coordinator, controls):
 @app.queue_output(
     arg_name='control_outbox', queue_name='anyrun-mdo-control', connection='AzureWebJobsStorage'
 )
-def discover(
-    timer: func.TimerRequest, outbox: func.Out[list[str]], control_outbox: func.Out[list[str]]
-):
+def discover(timer: func.TimerRequest, outbox: QueueOutput, control_outbox: QueueOutput):
     base = Settings.from_env()
     if not base.polling:
         return
@@ -218,7 +220,7 @@ def alert_status(request: func.HttpRequest):
 @app.queue_output(
     arg_name='control_outbox', queue_name='anyrun-mdo-control', connection='AzureWebJobsStorage'
 )
-def dispatch(request: func.HttpRequest, control_outbox: func.Out[list[str]]):
+def dispatch(request: func.HttpRequest, control_outbox: QueueOutput):
     try:
         if len(request.get_body()) > MAX_CONFIGURATION_BYTES:
             return func.HttpResponse('Request too large', status_code=413)
@@ -244,7 +246,7 @@ def dispatch(request: func.HttpRequest, control_outbox: func.Out[list[str]]):
     arg_name='message', queue_name='anyrun-mdo-control', connection='AzureWebJobsStorage'
 )
 @app.queue_output(arg_name='outbox', queue_name='anyrun-mdo-jobs', connection='AzureWebJobsStorage')
-def controller(message: func.QueueMessage, outbox: func.Out[list[str]]):
+def controller(message: func.QueueMessage, outbox: QueueOutput):
     work = _queue_work_key(message, 'control')
     if work is None:
         return

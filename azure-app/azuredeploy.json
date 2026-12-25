@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
-  "contentVersion": "0.7.40.0",
+  "contentVersion": "0.7.41.0",
   "parameters": {
     "analysis_env_os": {
       "type": "string",

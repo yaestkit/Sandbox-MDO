@@ -69,7 +69,7 @@
             "type": "Microsoft.Common.InfoBox",
             "options": {
               "style": "Info",
-              "text": "ANY.RUN Sandbox for MDO 0.7.40. Use SecurityAlert.ReadWrite.All for alerts. Add Mail.Read for email or attachments, SecurityAnalyzedMessage.Read.All for analyzed email URLs and SecurityIncident.ReadWrite.All for incident comments or tags. Include all targets available through manual commands. For Audit or Block, add Ti.ReadWrite.All in WindowsDefenderATP. Grant admin consent.",
+              "text": "ANY.RUN Sandbox for MDO 0.7.41. Use SecurityAlert.ReadWrite.All for alerts. Add Mail.Read for email or attachments, SecurityAnalyzedMessage.Read.All for analyzed email URLs and SecurityIncident.ReadWrite.All for incident comments or tags. Include all targets available through manual commands. For Audit or Block, add Ti.ReadWrite.All in WindowsDefenderATP. Grant admin consent.",
               "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/README.md#application-permissions"
             },
             "visible": true
