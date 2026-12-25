@@ -1,0 +1,6 @@
+aiohttp==3.14.3
+anyrun-sdk==1.14.19
+azure-core==1.41.0
+azure-functions==1.25.0
+azure-storage-blob==12.30.0
+requests==2.32.5

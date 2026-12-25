@@ -15,7 +15,7 @@
           ]
         },
         "resourceGroup": {
-          "allowExisting": false
+          "allowExisting": true
         },
         "location": {
           "label": "Region",
@@ -69,7 +69,8 @@
             "type": "Microsoft.Common.InfoBox",
             "options": {
               "style": "Info",
-              "text": "Use an existing Microsoft Entra app registration in the subscription's tenant. Grant Microsoft Graph application permissions and select Grant admin consent. Use SecurityAlert.ReadWrite.All for alerts and alert comments, Mail.Read for messages and attachments, and SecurityAnalyzedMessage.Read.All for URLs from analyzed emails. Incident comments or tags also require SecurityIncident.ReadWrite.All."
+              "text": "ANY.RUN Sandbox for MDO 0.7.40. Use SecurityAlert.ReadWrite.All for alerts. Add Mail.Read for email or attachments, SecurityAnalyzedMessage.Read.All for analyzed email URLs and SecurityIncident.ReadWrite.All for incident comments or tags. Include all targets available through manual commands. For Audit or Block, add Ti.ReadWrite.All in WindowsDefenderATP. Grant admin consent.",
+              "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/README.md#application-permissions"
             },
             "visible": true
           },
@@ -104,7 +105,7 @@
             "type": "Microsoft.Common.PasswordBox",
             "label": {
               "password": "ANY.RUN Sandbox API key",
-              "confirmPassword": "Confirm any.run sandbox api key"
+              "confirmPassword": "Confirm ANY.RUN Sandbox API key"
             },
             "toolTip": "Enter your ANY.RUN Sandbox API key.",
             "constraints": {
@@ -112,6 +113,51 @@
             },
             "options": {
               "hideConfirmation": false
+            }
+          },
+          {
+            "name": "anyrunBaseDomain",
+            "type": "Microsoft.Common.TextBox",
+            "label": "ANY.RUN Base domain",
+            "defaultValue": "any.run",
+            "toolTip": "Use only a domain supplied by ANY.RUN. The connector sends the API key and samples to the API on this domain.",
+            "constraints": {
+              "required": true,
+              "regex": "^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$",
+              "validationMessage": "Enter a bare domain such as any.run, in lowercase, without https:// or a trailing slash."
+            }
+          },
+          {
+            "name": "privacyType",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Analysis visibility",
+            "defaultValue": "Bylink",
+            "toolTip": "Bylink lets anyone with the report link view the analysis. Choose Owner for private submissions or Byteam for team access.",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Bylink",
+                  "value": "bylink"
+                },
+                {
+                  "label": "Owner",
+                  "value": "owner"
+                },
+                {
+                  "label": "Byteam",
+                  "value": "byteam"
+                }
+              ]
+            }
+          },
+          {
+            "name": "visibilityWarning",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[equals(steps('credentials').privacyType, 'bylink')]",
+            "options": {
+              "style": "Warning",
+              "text": "Anyone with the link can view the analysis. Email content, attachments and URLs may contain sensitive information."
             }
           },
           {
@@ -148,20 +194,29 @@
             "name": "triggerMode",
             "type": "Microsoft.Common.DropDown",
             "label": "Trigger mode",
-            "defaultValue": "Alerts",
+            "defaultValue": "Alerts (automatic)",
             "toolTip": "Process new Defender alerts automatically or wait for analyst commands in comments.",
             "constraints": {
               "required": true,
               "allowedValues": [
                 {
-                  "label": "Alerts",
+                  "label": "Alerts (automatic)",
                   "value": "alerts"
                 },
                 {
-                  "label": "Comment",
+                  "label": "Comment (manual)",
                   "value": "comment"
                 }
               ]
+            }
+          },
+          {
+            "name": "commentNotice",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[equals(steps('analysis').triggerMode, 'comment')]",
+            "options": {
+              "style": "Warning",
+              "text": "Anyone who can comment on an MDO alert under a display name can request paid analysis. The Block action can also block matching indicators in Defender for Endpoint."
             }
           },
           {
@@ -182,7 +237,7 @@
                 "label": "URLs",
                 "defaultValue": false,
                 "visible": "[not(equals(steps('analysis').targets.email, true))]",
-                "toolTip": "Analyze URLs found in Defender alert evidence and analyzed email."
+                "toolTip": "Analyze URLs from alert evidence. To also retrieve URLs from analyzed email records, grant SecurityAnalyzedMessage.Read.All in Microsoft Graph."
               },
               {
                 "name": "attachments",
@@ -204,14 +259,28 @@
             ]
           },
           {
-            "name": "pollInterval",
+            "name": "alertPollInterval",
             "type": "Microsoft.Common.TextBox",
             "label": "Poll interval (minutes)",
-            "defaultValue": "",
-            "toolTip": "Search for new alerts or comments every 1 to 60 minutes. Leave blank for 5 minutes in Alerts mode or 1 minute in Comment mode.",
+            "defaultValue": "5",
+            "visible": "[not(equals(steps('analysis').triggerMode, 'comment'))]",
+            "toolTip": "Check for new alerts or comments every 1 to 60 minutes.",
             "constraints": {
               "required": false,
-              "regex": "^(?:[1-9]|[1-5][0-9]|60)?$",
+              "regex": "^(?:[1-9]|[1-5][0-9]|60){0,1}$",
+              "validationMessage": "Enter a whole number from 1 to 60."
+            }
+          },
+          {
+            "name": "commentPollInterval",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Poll interval (minutes)",
+            "defaultValue": "1",
+            "visible": "[equals(steps('analysis').triggerMode, 'comment')]",
+            "toolTip": "Check for new alerts or comments every 1 to 60 minutes.",
+            "constraints": {
+              "required": false,
+              "regex": "^(?:[1-9]|[1-5][0-9]|60){0,1}$",
               "validationMessage": "Enter a whole number from 1 to 60."
             }
           }
@@ -224,10 +293,12 @@
       "clientId": "[steps('credentials').clientId]",
       "clientSecret": "[steps('credentials').clientSecret]",
       "anyrunApiKey": "[steps('credentials').anyrunApiKey]",
+      "anyrunBaseDomain": "[steps('credentials').anyrunBaseDomain]",
       "defenderIndicatorAction": "[steps('credentials').defenderIndicatorAction]",
       "triggerMode": "[steps('analysis').triggerMode]",
       "analysisTarget": "[if(equals(steps('analysis').targets.email, true), 'email', if(equals(steps('analysis').targets.urls, true), if(equals(steps('analysis').targets.attachments, true), 'urlsAndAttachments', 'urls'), if(equals(steps('analysis').targets.attachments, true), 'attachments', 'email')))]",
-      "pollIntervalMinutes": "[int(if(empty(coalesce(steps('analysis').pollInterval, '')), if(equals(steps('analysis').triggerMode, 'comment'), '1', '5'), steps('analysis').pollInterval))]"
+      "pollIntervalMinutes": "[int(if(empty(coalesce(if(equals(steps('analysis').triggerMode, 'comment'), steps('analysis').commentPollInterval, steps('analysis').alertPollInterval), '')), if(equals(steps('analysis').triggerMode, 'comment'), '1', '5'), if(equals(steps('analysis').triggerMode, 'comment'), steps('analysis').commentPollInterval, steps('analysis').alertPollInterval)))]",
+      "analysis_opt_privacy_type": "[steps('credentials').privacyType]"
     }
   }
 }

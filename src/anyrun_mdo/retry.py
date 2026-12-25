@@ -1,9 +1,9 @@
 """Delay calculations shared by Graph and Sandbox requests."""
 
-from datetime import timezone
-from email.utils import parsedate_to_datetime
 import math
 import time
+from datetime import UTC
+from email.utils import parsedate_to_datetime
 
 
 def retry_delay(value):
@@ -13,7 +13,7 @@ def retry_delay(value):
         try:
             target = parsedate_to_datetime(value)
             if target.tzinfo is None:
-                target = target.replace(tzinfo=timezone.utc)
+                target = target.replace(tzinfo=UTC)
             return max(0, math.ceil(target.timestamp() - time.time()))
         except (TypeError, ValueError, OverflowError):
             return 0

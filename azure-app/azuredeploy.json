@@ -1,18 +1,29 @@
 {
   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
-  "contentVersion": "0.7.33.0",
+  "contentVersion": "0.7.40.0",
   "parameters": {
     "analysis_env_os": {
       "type": "string",
-      "defaultValue": "windows"
+      "defaultValue": "windows",
+      "allowedValues": [
+        "windows",
+        "linux"
+      ]
     },
     "analysis_opt_timeout": {
       "type": "int",
-      "defaultValue": 120
+      "defaultValue": 120,
+      "minValue": 60,
+      "maxValue": 600
     },
     "analysis_opt_privacy_type": {
       "type": "string",
-      "defaultValue": "owner"
+      "defaultValue": "owner",
+      "allowedValues": [
+        "owner",
+        "byteam",
+        "bylink"
+      ]
     },
     "analysis_opt_automated_interactivity": {
       "type": "bool",
@@ -20,11 +31,20 @@
     },
     "analysis_opt_auto_delete_after": {
       "type": "string",
-      "defaultValue": ""
+      "defaultValue": "",
+      "allowedValues": [
+        "",
+        "day",
+        "week",
+        "2 weeks",
+        "month"
+      ]
     },
     "analysis_env_locale": {
       "type": "string",
-      "defaultValue": "en-US"
+      "defaultValue": "en-US",
+      "minLength": 5,
+      "maxLength": 6
     },
     "analysis_opt_network_connect": {
       "type": "bool",
@@ -64,19 +84,42 @@
     },
     "analysis_windows_env_version": {
       "type": "string",
-      "defaultValue": "10"
+      "defaultValue": "10",
+      "allowedValues": [
+        "7",
+        "10",
+        "11",
+        "server 2025"
+      ]
     },
     "analysis_windows_env_bitness": {
       "type": "int",
-      "defaultValue": 64
+      "defaultValue": 64,
+      "allowedValues": [
+        32,
+        64
+      ]
     },
     "analysis_windows_env_type": {
       "type": "string",
-      "defaultValue": "complete"
+      "defaultValue": "complete",
+      "allowedValues": [
+        "complete",
+        "development"
+      ]
     },
     "analysis_windows_obj_ext_startfolder": {
       "type": "string",
-      "defaultValue": "temp"
+      "defaultValue": "temp",
+      "allowedValues": [
+        "desktop",
+        "home",
+        "downloads",
+        "temp",
+        "appdata",
+        "windows",
+        "root"
+      ]
     },
     "analysis_windows_obj_ext_cmd": {
       "type": "string",
@@ -88,15 +131,31 @@
     },
     "analysis_windows_obj_ext_browser": {
       "type": "string",
-      "defaultValue": "Microsoft Edge"
+      "defaultValue": "Microsoft Edge",
+      "allowedValues": [
+        "Google Chrome",
+        "Mozilla Firefox",
+        "Microsoft Edge",
+        "Internet Explorer"
+      ]
     },
     "analysis_env_version": {
       "type": "string",
-      "defaultValue": "ubuntu"
+      "defaultValue": "ubuntu",
+      "allowedValues": [
+        "ubuntu",
+        "debian"
+      ]
     },
     "analysis_linux_obj_ext_startfolder": {
       "type": "string",
-      "defaultValue": "temp"
+      "defaultValue": "temp",
+      "allowedValues": [
+        "desktop",
+        "home",
+        "downloads",
+        "temp"
+      ]
     },
     "analysis_linux_obj_ext_cmd": {
       "type": "string",
@@ -108,7 +167,11 @@
     },
     "analysis_linux_obj_ext_browser": {
       "type": "string",
-      "defaultValue": "Google Chrome"
+      "defaultValue": "Google Chrome",
+      "allowedValues": [
+        "Google Chrome",
+        "Mozilla Firefox"
+      ]
     },
     "triggerMode": {
       "type": "string",
@@ -144,7 +207,9 @@
       "defaultValue": []
     },
     "instanceName": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 10
     },
     "location": {
       "type": "string",
@@ -221,10 +286,11 @@
     "anyrunBaseDomain": {
       "type": "string",
       "defaultValue": "any.run",
-      "allowedValues": [
-        "any.run",
-        "anyrun.us"
-      ]
+      "minLength": 4,
+      "maxLength": 253,
+      "metadata": {
+        "description": "Bare domain supplied by ANY.RUN. API credentials and submissions are sent to its API host."
+      }
     },
     "enableMonitoring": {
       "type": "bool",
@@ -311,7 +377,7 @@
         "linux_obj_ext_browser": "[parameters('analysis_linux_obj_ext_browser')]"
       }
     },
-    "artifactUri": "[if(empty(parameters('functionPackageUri')), 'https://raw.githubusercontent.com/yaestkit/Sandbox-MDO/azure-app-v0.7.33/azure-app/artifacts/ANYRUN-Sandbox-MDO-FA.zip', parameters('functionPackageUri'))]",
+    "artifactUri": "[if(empty(parameters('functionPackageUri')), 'https://raw.githubusercontent.com/yaestkit/Sandbox-MDO/main/azure-app/artifacts/ANYRUN-Sandbox-MDO-FA.zip', parameters('functionPackageUri'))]",
     "tags": {
       "AnyRunConnector": "MDO",
       "AnyRunInstance": "[parameters('instanceName')]"
@@ -485,10 +551,6 @@
             {
               "name": "MDO_TRIGGER_MODE",
               "value": "[parameters('triggerMode')]"
-            },
-            {
-              "name": "MDO_CONNECTOR_VERSION",
-              "value": "0.7.33"
             },
             {
               "name": "MDO_INITIAL_CONFIGURATION",
@@ -928,20 +990,6 @@
         "[resourceId('Microsoft.Web/sites', variables('appName'))]",
         "[resourceId('Microsoft.Web/sites/functions/keys', variables('appName'), 'configuration', 'designer')]"
       ]
-    },
-    {
-      "condition": false,
-      "type": "Microsoft.Resources/deployments",
-      "apiVersion": "2025-04-01",
-      "name": "pid-00000000-0000-0000-0000-000000000000-partnercenter",
-      "properties": {
-        "mode": "Incremental",
-        "template": {
-          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
-          "contentVersion": "1.0.0.0",
-          "resources": []
-        }
-      }
     }
   ],
   "outputs": {

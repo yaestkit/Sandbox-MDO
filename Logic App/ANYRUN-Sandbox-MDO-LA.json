@@ -4,15 +4,26 @@
   "parameters": {
     "analysis_env_os": {
       "type": "string",
-      "defaultValue": "windows"
+      "defaultValue": "windows",
+      "allowedValues": [
+        "windows",
+        "linux"
+      ]
     },
     "analysis_opt_timeout": {
       "type": "int",
-      "defaultValue": 120
+      "defaultValue": 120,
+      "minValue": 60,
+      "maxValue": 600
     },
     "analysis_opt_privacy_type": {
       "type": "string",
-      "defaultValue": "owner"
+      "defaultValue": "owner",
+      "allowedValues": [
+        "owner",
+        "byteam",
+        "bylink"
+      ]
     },
     "analysis_opt_automated_interactivity": {
       "type": "bool",
@@ -20,11 +31,20 @@
     },
     "analysis_opt_auto_delete_after": {
       "type": "string",
-      "defaultValue": ""
+      "defaultValue": "",
+      "allowedValues": [
+        "",
+        "day",
+        "week",
+        "2 weeks",
+        "month"
+      ]
     },
     "analysis_env_locale": {
       "type": "string",
-      "defaultValue": "en-US"
+      "defaultValue": "en-US",
+      "minLength": 5,
+      "maxLength": 6
     },
     "analysis_opt_network_connect": {
       "type": "bool",
@@ -64,19 +84,42 @@
     },
     "analysis_windows_env_version": {
       "type": "string",
-      "defaultValue": "10"
+      "defaultValue": "10",
+      "allowedValues": [
+        "7",
+        "10",
+        "11",
+        "server 2025"
+      ]
     },
     "analysis_windows_env_bitness": {
       "type": "int",
-      "defaultValue": 64
+      "defaultValue": 64,
+      "allowedValues": [
+        32,
+        64
+      ]
     },
     "analysis_windows_env_type": {
       "type": "string",
-      "defaultValue": "complete"
+      "defaultValue": "complete",
+      "allowedValues": [
+        "complete",
+        "development"
+      ]
     },
     "analysis_windows_obj_ext_startfolder": {
       "type": "string",
-      "defaultValue": "temp"
+      "defaultValue": "temp",
+      "allowedValues": [
+        "desktop",
+        "home",
+        "downloads",
+        "temp",
+        "appdata",
+        "windows",
+        "root"
+      ]
     },
     "analysis_windows_obj_ext_cmd": {
       "type": "string",
@@ -88,15 +131,31 @@
     },
     "analysis_windows_obj_ext_browser": {
       "type": "string",
-      "defaultValue": "Microsoft Edge"
+      "defaultValue": "Microsoft Edge",
+      "allowedValues": [
+        "Google Chrome",
+        "Mozilla Firefox",
+        "Microsoft Edge",
+        "Internet Explorer"
+      ]
     },
     "analysis_env_version": {
       "type": "string",
-      "defaultValue": "ubuntu"
+      "defaultValue": "ubuntu",
+      "allowedValues": [
+        "ubuntu",
+        "debian"
+      ]
     },
     "analysis_linux_obj_ext_startfolder": {
       "type": "string",
-      "defaultValue": "temp"
+      "defaultValue": "temp",
+      "allowedValues": [
+        "desktop",
+        "home",
+        "downloads",
+        "temp"
+      ]
     },
     "analysis_linux_obj_ext_cmd": {
       "type": "string",
@@ -108,7 +167,11 @@
     },
     "analysis_linux_obj_ext_browser": {
       "type": "string",
-      "defaultValue": "Google Chrome"
+      "defaultValue": "Google Chrome",
+      "allowedValues": [
+        "Google Chrome",
+        "Mozilla Firefox"
+      ]
     },
     "triggerMode": {
       "type": "string",
