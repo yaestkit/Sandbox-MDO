@@ -199,7 +199,7 @@ def _select_urls(settings, graph, alert, selection):
             _queue_urls(settings, selection, extra_urls)
         if analyzed_urls:
             return
-    if not evidence_eligible:
+    if not evidence_eligible and not selection.full:
         _note_missing_urls(selection)
 
 
@@ -209,10 +209,7 @@ def _note_missing_urls(selection):
         and note['reason'] not in {'url_excluded', 'url_userinfo_skipped'}
         for note in selection.result['notices']
     ):
-        if not selection.full:
-            selection.note('urls', 'no_urls_found', pending=True)
-        elif selection.manual:
-            selection.note('urls', 'url_search_limit_reached')
+        selection.note('urls', 'no_urls_found', pending=True)
 
 
 def _queue_urls(settings, selection, urls):

@@ -9,7 +9,7 @@ from http import HTTPStatus
 from requests import RequestException
 
 from .artifacts import evidence_of_type, fingerprint, message_evidence, valid_graph_id
-from .comment_commands import analysis_commands
+from .comment_commands import COMMANDS, analysis_commands
 from .config import ALERT_FILTER_FIELDS, MAIL_DIRECTIONS
 from .engine import Engine, public_status
 from .formatting import comment_marker
@@ -245,6 +245,8 @@ def observe(settings, store, alert, *, command=None, request=None, targets=None)
     if request:
         key = fingerprint('ANYRUN-MDO-explicit-alert', tenant, alert_id, request)
     elif command:
+        if targets not in COMMANDS.values():
+            return None
         key = fingerprint('ANYRUN-MDO-email-command', tenant, alert_id, command)
     else:
         key = fingerprint('ANYRUN-MDO-alert', tenant, alert_id)

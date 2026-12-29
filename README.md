@@ -1,142 +1,196 @@
-# ANY.RUN Sandbox for Microsoft Defender for Office 365
+<p align="center">
+    <a href="#readme">
+        <img alt="ANY.RUN logo" src="https://raw.githubusercontent.com/anyrun/anyrun-sdk/b3dfde1d3aa018d0a1c3b5d0fa8aaa652e80d883/static/logo.svg">
+    </a>
+</p>
 
-The connector analyzes emails, attachments, and links from Microsoft Defender for Office 365 (MDO) alerts in ANY.RUN Sandbox.
+______________________________________________________________________
 
-## Installation
+# ANY.RUN Malware Sandbox Integration with Microsoft Defender for Office 365
 
-Use a fresh deployment for version **0.7.40**. Create a new connector instance with its own storage. This build does not migrate state from earlier pilots. Avoid running two instances against the same alerts because they cannot share their task history.
+## Overview
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fyaestkit%2FSandbox-MDO%2Fmain%2Fazure-app%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fyaestkit%2FSandbox-MDO%2Fmain%2Fazure-app%2FcreateUiDefinition.json)
+The connector integrates Microsoft Defender for Office 365 (MDO) with the [ANY.RUN Sandbox](https://any.run/features/). You can automatically analyze emails, attachments, and links from new MDO alerts or request an analysis directly from an alert comment.
 
-The button loads the [deployment wizard](azure-app/createUiDefinition.json), [ARM template](azure-app/azuredeploy.json) and [Function package](azure-app/artifacts/ANYRUN-Sandbox-MDO-FA.zip) from the public `main` branch of `yaestkit/Sandbox-MDO`. Azure creates the storage account, Function App and settings Logic App together. [Installation steps](azure-app/README.md)
+ANY.RUN posts the verdict, threat score, and a link to the interactive report in the same alert. You can also add a summary and a verdict tag to the related incident and import indicators of compromise (IOCs) into Microsoft Defender for Endpoint.
 
-Check the connector version on **Connections** before entering credentials. By default, **Alerts (automatic)** submits complete messages from matching alerts. For a manual test, choose **Comment (manual)** and **Do not import IOCs**.
-
-- **Base domain** defaults to `any.run`. Enter the bare domain supplied by ANY.RUN, such as `anyrun.us`, without a scheme, port, or path. The SDK sends the API key and samples to the API host on this domain. Format validation cannot verify domain ownership.
-- **Analysis visibility** defaults to **Bylink** in the wizard. Anyone with the link can view the analysis. Emails, attachments, and links may contain sensitive information. Choose **Owner** or **Byteam** to limit access. A direct ARM deployment that omits `analysis_opt_privacy_type` uses `owner`.
-- **Comment mode** accepts commands from every author with a nonempty display name. Check who can post comments. Commands can use paid Sandbox capacity and trigger indicator blocking when **Block** is selected.
-
-### Before deploying
-
-- Choose a region that supports [Azure Functions Flex Consumption](https://learn.microsoft.com/en-us/azure/azure-functions/flex-consumption-how-to#view-currently-supported-regions).
-- Use an Azure account that can deploy resources to the target resource group. [Azure deployment permissions](https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/deploy-to-azure-button#required-permissions)
-- Use a Microsoft Entra app registration in the subscription's tenant. Have its application (client) ID, client secret **Value**, and your ANY.RUN Sandbox API key ready.
-
-#### Application permissions
-
-In the Entra app registration, open **API permissions → Add a permission**. Select **Application permissions** for the features you use and grant admin consent. In Comment mode, include all commands analysts can run, even if the default target is email only.
-
-| API | Application permission | Used for |
-| --- | --- | --- |
-| Microsoft Graph | `SecurityAlert.ReadWrite.All` | Read MDO alerts, evidence, and analyst comments. Post results to alerts and reopen resolved alerts based on the Sandbox verdict. [Create alert comment](https://learn.microsoft.com/en-us/graph/api/security-alert-post-comments?view=graph-rest-1.0) · [Update alert](https://learn.microsoft.com/en-us/graph/api/security-alert-update?view=graph-rest-1.0) |
-| Microsoft Graph | `Mail.Read` | Find the message in the recipient's Exchange Online mailbox and download its full `.eml` or individual file attachments. [Get message MIME](https://learn.microsoft.com/en-us/graph/api/message-get?view=graph-rest-1.0) · [Get attachment](https://learn.microsoft.com/en-us/graph/api/attachment-get?view=graph-rest-1.0) |
-| Microsoft Graph | `SecurityAnalyzedMessage.Read.All` | Find the Defender analyzed email record and retrieve its URLs. [List analyzed emails](https://learn.microsoft.com/en-us/graph/api/security-collaborationroot-list-analyzedemails?view=graph-rest-1.0) · [Get analyzed email URLs](https://learn.microsoft.com/en-us/graph/api/security-analyzedemail-get?view=graph-rest-1.0) |
-| Microsoft Graph | `SecurityIncident.ReadWrite.All` | Required only when incident comments or tags are enabled. Read the related incident, post an analysis comment, or update its verdict tag. [Create incident comment](https://learn.microsoft.com/en-us/graph/api/security-incident-post-comments?view=graph-rest-1.0) · [Update incident](https://learn.microsoft.com/en-us/graph/api/security-incident-update?view=graph-rest-1.0) |
-| WindowsDefenderATP | `Ti.ReadWrite.All` | Required for Audit or Block. Import IOCs into Defender for Endpoint. [Import indicators](https://learn.microsoft.com/en-us/defender-endpoint/api/import-ti-indicators) |
-
-An unrestricted `Mail.Read` grant covers all mailboxes. To limit access to selected recipients, use [Exchange Online Application RBAC](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac) with a scoped `Application Mail.Read` role. Remove any overlapping organization-wide grant. Test access to both an included and an excluded mailbox before enabling submission.
-
-### Licensing and scope
-
-This connector uses the Microsoft public cloud endpoints. It needs access to MDO alerts through Graph `alerts_v2` and processes email evidence and eligible alert URLs. It does not retrieve Teams messages or their attachments.
-
-For additional URLs from `analyzedEmails`, Microsoft lists Defender for Office 365 Plan 2 or Microsoft 365 A5/E5/F5/G5 Security and [global service availability](https://learn.microsoft.com/en-us/graph/api/security-collaborationroot-list-analyzedemails?view=graph-rest-1.0). See [Microsoft Graph security API licensing for email and collaboration](https://learn.microsoft.com/en-us/graph/api/resources/security-api-overview?view=graph-rest-beta#email-and-collaboration-protection). URLs already in the alert can still be processed if this lookup fails. Plan 1 support for the complete workflow has not been verified.
+[Requirements](#requirements) · [Installation](#installation) · [Change your settings](#change-your-settings) · [MDO settings](#mdo-settings)
 
 ## How it works
 
-- **Alerts (automatic)** checks for new MDO alerts and analyzes the selected objects when the alert matches your filters.
-- **Comment (manual)** checks MDO alert comments for analysis commands.
+Choose a trigger mode during [installation](#installation).
 
-Post a command as the entire **alert comment**. Incident comments do not trigger analysis. Matching ignores case and surrounding whitespace. Commands apply to MDO alerts, including resolved alerts. The connector ignores commands posted before Comment mode was activated.
-
-| Comment | Objects |
+| Trigger mode | How analysis starts |
 | --- | --- |
-| `ANYRUN EMAIL` | Original messages retrieved as .eml from the recipient mailbox |
-| `ANYRUN FILE` | Supported file attachments, excluding images |
-| `ANYRUN URL` | Eligible URLs from evidence and analyzed email records |
-| `ANYRUN ANALYZE` | Objects selected by `analysis_targets` |
+| **Alerts (automatic)** | The connector checks for new MDO alerts every 5 minutes by default. When an alert matches your filters, ANY.RUN analyzes the objects you selected during setup. |
+| **Comment (manual)** | The connector checks for analyst commands every minute by default. You choose what to analyze in each alert. |
 
-The same object and effective analysis options reuse one Sandbox task within the connector instance. A new command returns the saved analysis tags and report link when available, or the existing job ID if the link is pending. Separate alerts can share the same task. The identity uses the mailbox item for email, file content for attachments, and the URL including its query but without the fragment for links. Changing the effective Sandbox options can start a new paid task.
+### Request an analysis from an alert comment
 
-The primary Comment scan uses alert update time. An additional scan starts about every 30 minutes after the previous scan finishes and checks alerts created within `lookback_hours`. If a comment does not change the alert's update time, detection can take longer than 30 minutes. Older alerts outside that window can be missed. The connector treats an empty comments list as complete.
+In **Comment** mode, open an MDO alert in the [Microsoft Defender portal](https://security.microsoft.com/). Under **Comments & history**, enter one command as the entire comment and select **Save**. Commands also work on resolved alerts.
 
-In Comment mode the connector retries missing evidence after 5 minutes and then 10 more minutes. In Alerts mode it waits 1, 2, 4, 8 and then 10 minutes between checks within a 30-minute window. Graph throttling and queue delays can affect these times.
+**Only alert comments trigger analysis.** The connector ignores commands posted on the incident or before you enabled Comment mode.
 
-For email and attachment requests, the connector checks the recipient mailbox even if Defender reports quarantine, blocked delivery, a delivery failure, or a dropped message. If the copy is missing, the connector skips that recipient without waiting for the evidence retry window and reports the reason in the alert when comments are enabled. Other eligible recipients and requested URLs remain in scope. The connector does not export or release quarantined mail. If the message becomes available after a skip, an analyst in Comment mode can request it again.
+| Comment | What ANY.RUN analyzes |
+| --- | --- |
+| `ANYRUN EMAIL` | The complete email (`.eml`), including its embedded content and attachments. |
+| `ANYRUN FILE` | Supported file attachments individually. The connector skips images, attached Outlook items, and cloud references. |
+| `ANYRUN URL` | Eligible links from the alert and, when available, the email record analyzed by Defender. |
 
-Direct attachment analysis accepts file attachments and skips all `image/*` types, including SVG. It skips nested Outlook items and cloud references. Full email analysis submits the original MIME with its embedded content.
+To check both links and attachments, post `ANYRUN URL` and `ANYRUN FILE` as two separate comments.
 
-When an alert list entry omits its comments, the connector reads the alert by ID. Both Comment scans respect Graph's Retry-After delay. A transient failure on one ID allows other IDs to proceed after the pause. After three failed checks the connector logs the ID and ends that retry series. A later scan can rediscover the alert. HTTP 401 keeps the work queued until authorization is restored.
+**Example of a phishing investigation**
 
-If the result of a paid submission is unknown, the connector stops automatic resubmission. An operator can supply the confirmed task UUID through the protected recovery endpoint. Short `[AR:…]` markers help detect an already posted reply after a lost response. Keep these markers intact.
+A user reports a suspicious email. Open the **Email reported by user as malware or phish** alert and add `ANYRUN URL` to investigate its links without submitting the entire message. When analysis starts, follow the link in the alert to watch the live session. ANY.RUN posts the results in the same alert when the analysis finishes.
+
+If the same connector has already analyzed an object with the same settings, it reuses the task and returns the report link when available. Changing the analysis settings can start a new paid task.
+
+> **Quarantined emails**
+>
+> To analyze an email or its attachments, the connector needs a copy in the recipient’s mailbox. If the copy is unavailable, the connector reports this in the alert. It cannot release messages from quarantine. You can still use `ANYRUN URL` to check available links.
 
 ## Analysis results
 
-For explicit alert dispatch, the protected `GET /api/runs/{run_id}` endpoint returns the alert’s evidence retry count in `attempts`. It starts at zero and increases when the connector schedules another evidence check. Sandbox submissions are tracked separately.
+**Microsoft Defender for Office 365 alert**
 
-- **MDO alert.** Comments include the ANY.RUN verdict, threat score and Sandbox tags when available, a link to the interactive report, and any suspicious or malicious indicators of compromise (IOCs). If a **Resolved** alert receives a **Malicious activity** or **Suspicious activity** verdict, the connector moves it to **In progress** and records the reason in a comment.
-- **Defender incident.** The connector can post the analysis summary and add an ANY.RUN verdict tag to the linked incident. It stores the highest verdict per incident so that a later result cannot lower it, even when Graph returns stale tags. The order is Malicious, Suspicious, Clean, then Analyzed. If the confirmed ANY.RUN tag disappears, an equal or weaker result leaves it absent. A higher verdict can add a tag again.
-- **Defender for Endpoint.** Select **Audit** or **Block** during setup to import suspicious and malicious SHA-256 hashes, IP addresses, domains, and URLs into **Settings → Endpoints → Indicators**.
+Open **Comments & history** to see the verdict and the interactive report link. When available, ANY.RUN also shows the threat score, analysis tags, and suspicious or malicious IOCs.
 
-An incident verdict reflects the objects analyzed so far. A Clean tag does not establish that skipped or uncollected objects are safe. The connector rechecks existing tags before writing. Simultaneous updates from another editor can still conflict.
+If a resolved alert receives a **Suspicious activity** or **Malicious activity** verdict, the connector changes its status to **In progress** and adds a comment explaining why.
 
-The same indicator action applies to both suspicious and malicious results. The connector deduplicates entries within each report, requests alerts for imported indicators, and sets no expiration date. It does not check existing tenant indicators before import. Monitor usage against [Microsoft's import limits](https://learn.microsoft.com/en-us/defender-endpoint/api/import-ti-indicators) of 500 entries per batch, 30 calls per minute and 15,000 active indicators per tenant.
+![ANY.RUN verdict, threat score, and interactive report in the alert’s Comments & history](images/defender-alert-results.png)
 
-With alert comments enabled, the connector reports failed analyses and uncertain submissions in the alert. Retrying a comment does not resubmit the sample. In the alert status API, `comment_delivery` tracks the messages for that alert separately from the outcome of the analysis. Changing the indicator action stops pending imports from the previous action. The connector reports the number of cancelled indicators and leaves previously accepted indicators in place.
+**Microsoft Defender incident**
 
-Alert and incident summaries omit URL credentials, query strings, and fragments. URLs with embedded credentials are skipped for direct URL analysis and URL indicator import. Eligible URLs can still be submitted with their query strings. The full email may contain any of these links. The result comment lists Sandbox analysis tags under **Tags** between the threat score and the report link. The connector reads them from the completed report, removes duplicates and omits tags marked as user-supplied. Plain string tags have no author flag. If no tags remain, the section is omitted. Long lists may be shortened to keep the report link intact. Incident verdict tags are managed separately.
+By default, the connector posts a summary and adds a verdict tag to the related incident. A later clean result cannot replace an existing `ANY.RUN: Malicious` tag. The verdict applies only to the objects analyzed so far.
 
-![ANY.RUN verdict and report link in an MDO alert](images/defender-alert-results.png)
+![ANY.RUN analysis summary and Malicious tag on the related incident](images/defender-incident-results.png)
 
-![ANY.RUN analysis summary and verdict tag in a Defender incident](images/defender-incident-results.png)
+**Microsoft Defender for Endpoint (optional)**
+
+If you enable IOC import, open **Settings** > **Endpoints** > **Indicators** to review the imported SHA-256 hashes, IP addresses, domains, and URLs. The same action applies to suspicious and malicious indicators. The connector sets no expiration date.
+
+## Requirements
+
+- Microsoft Defender for Office 365 with access to MDO alerts through Microsoft Graph.
+- An ANY.RUN Sandbox API key. Contact your [ANY.RUN account manager](https://app.any.run/contact-us/) or [request access](https://any.run/demo/).
+- An Azure subscription with permission to deploy a Function App, a Logic App, and a storage account in a [region that supports Flex Consumption](https://learn.microsoft.com/en-us/azure/azure-functions/flex-consumption-how-to#view-currently-supported-regions).
+- A Microsoft Entra administrator who can grant consent for the [application permissions](#application-permissions).
+- Microsoft Defender for Endpoint if you want to import IOCs.
+
+To retrieve additional links from Defender’s analyzed email records, you need [Defender for Office 365 Plan 2 or Microsoft 365 A5/E5/F5/G5 Security](https://learn.microsoft.com/en-us/graph/api/resources/security-api-overview?view=graph-rest-beta#email-and-collaboration-protection). Links already present in an alert can be analyzed without this lookup.
+
+## Installation
+
+The Azure wizard deploys the connector and its settings together. If you already have a connector processing these alerts, stop it before starting a new instance to avoid duplicate submissions.
+
+### Register an application in Microsoft Entra ID
+
+1. In the [Azure portal](https://portal.azure.com/), open **Microsoft Entra ID** in the tenant where you will deploy the connector.
+
+   ![Find Microsoft Entra ID in the Azure portal](images/azure-entra-id.png)
+
+2. Select **Add** > **App registration**.
+
+   ![Open App registration from the Add menu](images/entra-app-registration.png)
+
+3. Enter a name such as `ANYRUN-Sandbox-MDO`, choose **Accounts in this organizational directory only**, and select **Register**.
+4. On the application’s **Overview** page, copy the **Application (client) ID**.
+
+### Create a client secret
+
+1. Go to **Certificates & secrets** > **Client secrets** > **New client secret**.
+2. Enter a description, choose an expiration date, and select **Add**.
+3. Copy the **Value** and store it securely. Azure displays it only once. The **Secret ID** cannot be used as the client secret.
+
+### Application permissions
+
+In the app registration, open **API permissions** > **Add a permission**. Select **Microsoft Graph** > **Application permissions** and add the permissions for the features you use.
+
+| Permission | When you need it |
+| --- | --- |
+| [`SecurityAlert.ReadWrite.All`](https://learn.microsoft.com/en-us/graph/api/security-alert-post-comments?view=graph-rest-1.0) | Both modes. Read alerts and comments, post results, and reopen resolved alerts. |
+| [`Mail.Read`](https://learn.microsoft.com/en-us/graph/api/message-get?view=graph-rest-1.0) | Analyze complete emails or file attachments from Exchange Online mailboxes. |
+| [`SecurityAnalyzedMessage.Read.All`](https://learn.microsoft.com/en-us/graph/api/security-collaborationroot-list-analyzedemails?view=graph-rest-1.0) | Retrieve additional links from Defender’s analyzed email records. |
+| [`SecurityIncident.ReadWrite.All`](https://learn.microsoft.com/en-us/graph/api/security-incident-post-comments?view=graph-rest-1.0) | Post incident summaries or update incident tags. Both are enabled by default. |
+
+For **Audit** or **Block**, select **Add a permission** > **APIs my organization uses** > **WindowsDefenderATP** > **Application permissions** and add [`Ti.ReadWrite.All`](https://learn.microsoft.com/en-us/defender-endpoint/api/import-ti-indicators).
+
+Select **Grant admin consent** for your organization. In **Comment** mode, include permissions for each command your analysts will use.
+
+> **Mailbox access**
+>
+> Granting `Mail.Read` in Microsoft Graph allows access to all mailboxes. To restrict access to selected mailboxes, use [Exchange Online role-based access control for applications](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac) and remove any overlapping organization-wide grant.
+
+### Deploy the connector to Azure
+
+> **For your first test**
+>
+> Choose **Comment (manual)**, **Owner**, and **Do not import IOCs**. The default **Alerts (automatic)** mode can submit complete emails as soon as the connector starts. In Comment mode, anyone who can post an alert comment under a display name can request paid analysis and trigger the selected indicator action.
+
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fyaestkit%2FSandbox-MDO%2Fmain%2Fazure-app%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fyaestkit%2FSandbox-MDO%2Fmain%2Fazure-app%2FcreateUiDefinition.json)
+
+1. Select **Deploy to Azure**. On **Basics**, select your subscription, create a resource group, choose a region, and enter an instance name.
+2. On **Connections**, enter the **Application (client) ID**, **Client secret**, and **ANY.RUN Sandbox API key**. Keep **ANY.RUN Base domain** set to `any.run` unless ANY.RUN provided another domain.
+3. Choose **Analysis visibility**. With **Bylink** (default), anyone with the link can view the analysis, including sensitive email content. Select **Owner** for private analysis or **Byteam** for team access.
+4. Choose an **Indicator action**. **Audit (alert on match)** is selected by default. Choose **Block** to block matching indicators or **Do not import IOCs** to skip import.
+5. On **MDO settings**, choose your **Trigger mode**. In **Comment (manual)** mode, each command specifies what to analyze. In **Alerts (automatic)** mode, select **Analysis targets**. To analyze **URLs**, **Attachments**, or both separately, clear **Complete email (.eml)** first. If you leave all targets unchecked, the connector submits the complete email.
+6. Select **Review + create** > **Create**.
+
+### Verify the installation
+
+After deployment, wait for the first polling cycle in **Comment** mode. Open a recent MDO alert containing a link approved for testing. Add `ANYRUN URL` as a new alert comment. Check **Comments & history** for the [analysis results](#analysis-results). A new analysis uses Sandbox credits. If you chose **Alerts (automatic)**, check the next matching alert created after setup instead.
 
 ## Change your settings
 
-Open the connector's Logic App in Azure Portal. In **Designer**, edit **MDO source and object settings** or **MDO alert filters**, select **Save**, then **Run**. In the latest run, check that **Save configuration** succeeded. The connector uses the updated settings on its next polling pass. If you switch trigger modes in Designer, set the polling interval separately.
+In the Azure portal, open the connector’s Logic App and go to **Development Tools** > **Logic app designer**.
 
-The deployment includes a settings workflow that runs on request. The standalone Logic App template is an alternative that applies its settings hourly. Use only one settings workflow per connector to avoid overwriting changes.
-
-For direct API updates, call the protected `GET /api/configuration` endpoint. Edit the returned `configuration` object and send that entire object as the body of `POST /api/configuration`, including every field in `analysis_options`. Partial updates return HTTP 400 and leave the stored profile unchanged. For Linux, use `env_os=linux` and set `env_version` to `ubuntu` or `debian`. Both profiles are checked for valid field values. Windows version, bitness and VM type must be compatible when Windows is selected. Tor requires a network connection. Separate `user_tags` with commas. Spaces around each tag are ignored.
-
-![Trigger mode and analysis targets in the Logic App Designer](images/logic-app-settings.png)
-
-## MDO settings
-
-The four alert filters apply to automatic analysis. Leave a filter as `[]` to skip filtering on that field. Title, severity, direction, and reporter matching ignore case.
-
-| Parameter | What it does | Values and examples | Default |
-| --- | --- | --- | --- |
-| `trigger_mode` | Selects how analysis starts. | `alerts` for automatic analysis or `comment` for manual commands. | `alerts` |
-| `analysis_targets` | Selects what automatic analysis and `ANYRUN ANALYZE` submit. | `["email"]` for the full email (.eml), `["urls"]`, `["attachments"]`, or `["urls", "attachments"]` for separate analyses. | `["email"]` |
-| `max_objects_per_alert` | Caps the total number of objects per analysis request. | Whole number from `1` to `100`. The limit is shared by URLs and attachments when both are selected. | `5` |
-| `url_exclusion_regex` | Skips matching URL submissions in either mode. | JSON array of case-insensitive regular expressions. `["^https?://example\\.com/downloads/"]` skips links under that path. | `[]` |
-| `poll_interval_minutes` | Sets how often to check for alerts or commands. | Whole number from `1` to `60`. | `5` in Alerts, `1` in Comment at setup. |
-| `lookback_hours` | Sets how far back the additional Comment-mode scan looks for alerts with commands. | Whole number from `1` to `168` hours. | `24` |
-| `incident_comments` | Posts an analysis summary to the related incident. | `true` or `false`. | `true` |
-| `incident_tags` | Adds ANY.RUN verdict tags to the related incident. | `true` or `false`. | `true` |
-| `alert_titles` | Allows alerts with matching full titles. | Array of exact titles, for example `["Email reported by user as malware or phish"]`. | `[]` |
-| `alert_severities` | Allows alerts with selected severities. | `unknown`, `informational`, `low`, `medium`, `high`, `unknownfuturevalue`. Example `["medium", "high"]`. | `[]` |
-| `mail_directions` | Limits analysis to messages with a matching direction. When the direction is missing, the connector rechecks within the evidence window as long as capacity remains. Standalone URLs without a matching message are excluded. | `inbound`, `outbound`, `intraorg` (internal). Example `["inbound", "intraorg"]`. | `[]` |
-| `excluded_reporters` | Skips an alert when every linked report has a reporter on this list. | Reporter email addresses, for example `["employee@contoso.com", "soc@contoso.com"]`. | `[]` |
-
-## Graph collection limits
-
-The Function App setting `MDO_MAX_PAGES` limits pages per Graph collection lookup. The default is 20 and the allowed range is 1–100. Larger limits can increase request volume. If the search for an analyzed email reaches the page limit, the connector retries with both the network message ID and recipient. It reads URLs only from a unique verified match. A failed lookup can leave the URL list incomplete. Links already present in matching alert evidence remain eligible.
-
-Mailbox and attachment searches that reach this limit report `graph_page_limit`. A partial mailbox match cannot establish a unique message.
-
-## Function API
-
-Use HTTPS and the appropriate Azure Functions key in the `x-functions-key` header. Protect keys and responses, which can include report links and message metadata.
-
-| Endpoint | Purpose |
+| Action | What you can change |
 | --- | --- |
-| `GET /api/configuration` and `POST /api/configuration` | Read the profile or replace its full configuration as described above. |
-| `POST /api/dispatch` | In Alerts mode with processing enabled, queue `{"operation":"alert","alert_id":"<id>"}`. This can start paid analysis. The response includes `run_id`. |
-| `GET /api/runs/{run_id}` | Follow an explicit dispatch through evidence discovery. |
-| `GET /api/alerts/{alert_id}` | Inspect recent requests, selection notices, linked jobs and comment delivery. |
-| `GET /api/jobs?limit=50&cursor=` | List jobs. Pass `next_cursor` as the next cursor until empty. The page size is 1–100. Offset pagination is also available without a cursor. |
-| `GET /api/jobs/{job_id}` | Inspect one job and its saved messages. |
-| `POST /api/jobs/{job_id}/recover` | After verifying the existing task, send `{"task_uuid":"<confirmed UUID>"}` for an uncertain submission or `{}` for a failed job with a saved UUID. Recovery resumes report retrieval without submitting another sample. |
+| **MDO source and object settings** | Trigger mode, automatic analysis targets, polling interval, maximum number of objects per request, URL exclusions, incident comments, and incident tags. |
+| **MDO alert filters** | Alert titles, severity, mail direction, and excluded reporters for automatic analysis. |
+| **ANY.RUN general analysis options** | Analysis duration, visibility, network settings, and operating system. |
+| **ANY.RUN Windows analysis options** and **ANY.RUN Linux analysis options** | Operating system version and launch settings. |
 
-Use dedicated storage for each installation. The seven-day cleanup applies to orphaned staged files. Job, alert, run and profile records have no automatic expiry. Deleting these records can cause repeat submissions or duplicate comments.
+![Trigger mode and analysis targets in MDO source and object settings](images/logic-app-settings.png)
+
+### MDO settings
+
+Open **MDO source and object settings** for the first eight variables and **MDO alert filters** for the last four. The defaults below apply to a new installation.
+
+| Variable | What it controls | Values and examples | Default |
+| --- | --- | --- | --- |
+| `trigger_mode` | How analysis starts. | `alerts` for new alerts or `comment` for analyst commands. | `alerts` |
+| `analysis_targets` | What to submit in **Alerts** mode. In **Comment** mode, each command selects its own target. | `["email"]` for the complete message, `["urls"]`, `["attachments"]`, or `["urls", "attachments"]`. | `["email"]` |
+| `max_objects_per_alert` | Maximum number of objects per request. Links and attachments share the limit when selected together. Each valid command has its own limit. | `1`–`100` | `5` |
+| `url_exclusion_regex` | Skips matching links when analyzing URLs in either mode. The full email still contains its original links. | Up to 30 case-insensitive patterns, each up to 256 characters. Example `["^https?://example[.]com/"]` | `[]` |
+| `poll_interval_minutes` | How often the connector checks for new alerts or commands. | `1`–`60` minutes | `5` in **Alerts**, `1` in **Comment** |
+| `lookback_hours` | In **Comment** mode, the connector rechecks alerts created within this time window for missed commands. | `1`–`168` hours | `24` |
+| `incident_comments` | Posts an analysis summary to the linked Defender incident. Alert comments are independent. | `true` or `false` | `true` |
+| `incident_tags` | Adds a verdict tag such as `ANY.RUN: Malicious` to the linked incident. | `true` or `false` | `true` |
+| `alert_titles` | Processes alerts whose full title matches a listed title. | `["Email reported by user as malware or phish"]` | `[]` |
+| `alert_severities` | Processes alerts with a listed severity. | `unknown`, `informational`, `low`, `medium`, `high`, `unknownfuturevalue`. Example `["medium", "high"]` | `[]` |
+| `mail_directions` | Selects messages by mail direction. | `inbound`, `outbound`, or `intraorg` (internal). Example `["inbound", "intraorg"]` | `[]` |
+| `excluded_reporters` | Skips an alert only when all users who reported the message are on this list. | Reporter email addresses, for example `["soc@contoso.com"]`. | `[]` |
+
+The four alert filters apply only in **Alerts** mode. Matching ignores case. Leave a filter set to `[]` to disable it.
+
+### Switch from manual to automatic analysis
+
+Under **MDO source and object settings**, change `trigger_mode` from `comment` to `alerts`. To check for alerts every five minutes, set `poll_interval_minutes` to `5`. Changing the mode in Designer keeps the existing polling interval.
+
+For automatic analysis of links and attachments, set `analysis_targets` to `["urls", "attachments"]`. To submit the complete message instead, use `["email"]`.
+
+### Filter alerts for automatic analysis
+
+To analyze only inbound messages from user-reported phishing alerts, open **MDO alert filters** and set the following values.
+
+| Variable | Value |
+| --- | --- |
+| `alert_titles` | `["Email reported by user as malware or phish"]` |
+| `mail_directions` | `["inbound"]` |
+
+Use the exact alert title shown in your tenant.
+
+### Apply your changes
+
+Select **Save**, then **Run**. Open the latest run and verify that **Save configuration** succeeded.

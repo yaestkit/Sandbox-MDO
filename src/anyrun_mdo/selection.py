@@ -90,9 +90,6 @@ COMMAND_NOTICE_TEXT = {
     'no_attachments_found': 'No attachments found in the recipient mailbox.',
     'no_analyzed_message_evidence': 'Defender did not provide email evidence.',
     'url_excluded': 'At least one URL matched the configured exclusions.',
-    'url_search_limit_reached': (
-        'The object limit was reached before the URL search could continue.'
-    ),
     'object_limit_reached': 'The object limit was reached.',
     'unsupported_attachment_type': 'At least one attachment type is unsupported.',
     'image_attachment_skipped': 'At least one image attachment was skipped.',

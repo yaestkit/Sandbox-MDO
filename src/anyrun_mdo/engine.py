@@ -35,7 +35,7 @@ from .sandbox import (
 from .sandbox_client import BoundedLinuxConnector, BoundedWindowsConnector
 from .store import ACTIVE_WORK, Busy, now, sibling
 
-INTEGRATION_ID = 'MS_MDO:0.1'
+INTEGRATION_ID = 'MS_MDO:1.0.0'
 MAX_ANALYSIS_ATTEMPTS = 10
 STEP_SECONDS = 90
 REPORT_DELAY = 45

@@ -8,7 +8,6 @@ COMMANDS = {
     'ANYRUN EMAIL': ('email',),
     'ANYRUN URL': ('urls',),
     'ANYRUN FILE': ('attachments',),
-    'ANYRUN ANALYZE': None,
 }
 
 
