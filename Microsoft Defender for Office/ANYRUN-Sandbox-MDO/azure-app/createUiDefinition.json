@@ -6,7 +6,7 @@
     "config": {
       "isWizard": true,
       "basics": {
-        "description": "ANY.RUN Sandbox for Microsoft Defender for Office 365 (MDO) 0.7.45. Analyze new alerts automatically or start an analysis from an alert comment.",
+        "description": "Investigate suspicious emails, attachments, and URLs from Microsoft Defender for Office 365 alerts with ANY.RUN Interactive Sandbox. Run analyses automatically for new alerts or start one with an alert comment. Join a live session to see where a link leads or what happens when an attachment opens. Review the verdict, threat score, and link to the interactive report in the same alert.",
         "subscription": {
           "resourceProviders": [
             "Microsoft.Web",
@@ -165,7 +165,7 @@
             "visible": "[equals(steps('launch').triggerMode, 'comment')]",
             "options": {
               "style": "Info",
-              "text": "Post one command as the entire comment on an MDO alert.\n\nANYRUN EMAIL — analyze the complete email (.eml).\nANYRUN FILE — analyze supported attachments separately.\nANYRUN URL — analyze available links.\n\nTo check links and attachments, post two separate comments.",
+              "text": "To start an analysis, comment on an MDO alert.\n\nANYRUN EMAIL — analyze the complete email (.eml).\nANYRUN FILE — analyze supported attachments separately.\nANYRUN URL — analyze available links.\n\nUse one command per comment.",
               "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/Microsoft%20Defender%20for%20Office/ANYRUN-Sandbox-MDO/README.md#request-an-analysis-from-an-alert-comment"
             }
           }
@@ -181,8 +181,28 @@
             "visible": true,
             "options": {
               "style": "Info",
-              "text": "In Microsoft Entra ID, open App registrations > New registration. Register a single-tenant app in the directory of the selected subscription. Copy the Application (client) ID from Overview. The connector uses the subscription’s tenant ID.",
+              "text": "In Microsoft Entra ID, open App registrations > New registration. Register a single-tenant app and copy the Application (client) ID from Overview.",
               "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/Microsoft%20Defender%20for%20Office/ANYRUN-Sandbox-MDO/README.md#register-an-application-in-microsoft-entra-id"
+            }
+          },
+          {
+            "name": "linksInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": true,
+            "options": {
+              "style": "Info",
+              "text": "In your app registration, open API permissions > Add a permission > Microsoft Graph > Application permissions. Select the permissions you need.\n\n• SecurityAlert.ReadWrite.All — read alerts and post results (required)\n• SecurityIncident.ReadWrite.All — add incident comments and tags (enabled by default)\n• Mail.Read — analyze emails and attachments\n• SecurityAnalyzedMessage.Read.All — get additional URLs from Defender\n\nFor Audit or Block, also add Ti.ReadWrite.All under WindowsDefenderATP. Then grant admin consent.",
+              "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/Microsoft%20Defender%20for%20Office/ANYRUN-Sandbox-MDO/README.md#application-permissions"
+            }
+          },
+          {
+            "name": "clientSecretInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": true,
+            "options": {
+              "style": "Info",
+              "text": "Open Certificates & secrets > Client secrets > New client secret. Copy the secret’s Value into the Client secret field below.",
+              "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/Microsoft%20Defender%20for%20Office/ANYRUN-Sandbox-MDO/README.md#create-a-client-secret"
             }
           },
           {
@@ -197,58 +217,18 @@
             }
           },
           {
-            "name": "clientSecretInfo",
-            "type": "Microsoft.Common.InfoBox",
-            "visible": true,
-            "options": {
-              "style": "Info",
-              "text": "Under Certificates & secrets > Client secrets, create a client secret. Copy its Value before leaving the page. The Secret ID will not work.",
-              "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/Microsoft%20Defender%20for%20Office/ANYRUN-Sandbox-MDO/README.md#create-a-client-secret"
-            }
-          },
-          {
             "name": "clientSecret",
             "type": "Microsoft.Common.PasswordBox",
             "label": {
               "password": "Client secret",
               "confirmPassword": "Confirm client secret"
             },
-            "toolTip": "Copy the Value from Certificates & secrets in the Entra app registration.",
+            "toolTip": "Enter the Value shown when you created the client secret. The Secret ID will not work.",
             "constraints": {
               "required": true
             },
             "options": {
               "hideConfirmation": false
-            }
-          },
-          {
-            "name": "graphInfo",
-            "type": "Microsoft.Common.InfoBox",
-            "visible": true,
-            "options": {
-              "style": "Info",
-              "text": "Open API permissions > Add a permission > Microsoft Graph > Application permissions. Add SecurityAlert.ReadWrite.All to read alerts and post results. Add SecurityIncident.ReadWrite.All for incident comments and tags, both enabled by default.",
-              "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/Microsoft%20Defender%20for%20Office/ANYRUN-Sandbox-MDO/README.md#application-permissions"
-            }
-          },
-          {
-            "name": "mailInfo",
-            "type": "Microsoft.Common.InfoBox",
-            "visible": "[or(equals(steps('launch').triggerMode, 'comment'), equals(steps('launch').targets.email, true), equals(steps('launch').targets.attachments, true), not(equals(steps('launch').targets.urls, true)))]",
-            "options": {
-              "style": "Info",
-              "text": "Add Mail.Read for complete emails and attachments, including ANYRUN EMAIL and ANYRUN FILE in Comment mode. An organization-wide grant covers all mailboxes. See the guide for scoped access.",
-              "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/Microsoft%20Defender%20for%20Office/ANYRUN-Sandbox-MDO/README.md#application-permissions"
-            }
-          },
-          {
-            "name": "linksInfo",
-            "type": "Microsoft.Common.InfoBox",
-            "visible": "[or(equals(steps('launch').triggerMode, 'comment'), and(not(equals(steps('launch').targets.email, true)), equals(steps('launch').targets.urls, true)))]",
-            "options": {
-              "style": "Info",
-              "text": "Add SecurityAnalyzedMessage.Read.All to retrieve additional URLs from Defender’s analyzed email records. Links already present in alert evidence do not require this permission.",
-              "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/Microsoft%20Defender%20for%20Office/ANYRUN-Sandbox-MDO/README.md#application-permissions"
             }
           },
           {
@@ -273,26 +253,6 @@
                   "value": "Disabled"
                 }
               ]
-            }
-          },
-          {
-            "name": "indicatorInfo",
-            "type": "Microsoft.Common.InfoBox",
-            "visible": "[not(equals(steps('defender').defenderIndicatorAction, 'Disabled'))]",
-            "options": {
-              "style": "Info",
-              "text": "Audit and Block import indicators into Microsoft Defender for Endpoint. Under APIs my organization uses > WindowsDefenderATP > Application permissions, add Ti.ReadWrite.All.",
-              "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/Microsoft%20Defender%20for%20Office/ANYRUN-Sandbox-MDO/README.md#application-permissions"
-            }
-          },
-          {
-            "name": "consentInfo",
-            "type": "Microsoft.Common.InfoBox",
-            "visible": true,
-            "options": {
-              "style": "Info",
-              "text": "Select Grant admin consent for your organization after adding the required application permissions.",
-              "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/Microsoft%20Defender%20for%20Office/ANYRUN-Sandbox-MDO/README.md#application-permissions"
             }
           }
         ]
