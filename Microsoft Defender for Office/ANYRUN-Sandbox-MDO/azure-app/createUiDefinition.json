@@ -191,7 +191,7 @@
             "visible": true,
             "options": {
               "style": "Info",
-              "text": "In your app registration, open API permissions > Add a permission > Microsoft Graph > Application permissions. Select the permissions you need.\n\n• SecurityAlert.ReadWrite.All — read alerts and post results (required)\n• SecurityIncident.ReadWrite.All — add incident comments and tags (enabled by default)\n• Mail.Read — analyze emails and attachments\n• SecurityAnalyzedMessage.Read.All — get additional URLs from Defender\n\nFor Audit or Block, also add Ti.ReadWrite.All under WindowsDefenderATP. Then grant admin consent.",
+              "text": "In your app registration, open API permissions > Add a permission. Choose Microsoft Graph for the first four items and WindowsDefenderATP for the last. Select Application permissions.\n\n• SecurityAlert.ReadWrite.All — Reads alerts and comments, posts analysis results, and reopens resolved alerts.\n• Mail.Read — Retrieves complete emails and file attachments from Exchange Online mailboxes.\n• SecurityAnalyzedMessage.Read.All — Retrieves additional URLs from emails analyzed by Defender.\n• SecurityIncident.ReadWrite.All — Posts incident summaries and updates verdict tags.\n• Ti.ReadWrite.All (WindowsDefenderATP) — Imports indicators of compromise into Microsoft Defender for Endpoint.\n\nClick Add permissions, then Grant admin consent.",
               "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/Microsoft%20Defender%20for%20Office/ANYRUN-Sandbox-MDO/README.md#application-permissions"
             }
           },
