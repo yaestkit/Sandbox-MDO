@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
-  "contentVersion": "0.7.44.0",
+  "contentVersion": "0.7.45.0",
   "parameters": {
     "analysis_env_os": {
       "type": "string",
@@ -294,7 +294,7 @@
     },
     "enableMonitoring": {
       "type": "bool",
-      "defaultValue": false,
+      "defaultValue": true,
       "metadata": {
         "description": "Create Application Insights and a Log Analytics workspace for Function App diagnostics."
       }
@@ -377,7 +377,7 @@
         "linux_obj_ext_browser": "[parameters('analysis_linux_obj_ext_browser')]"
       }
     },
-    "artifactUri": "[if(empty(parameters('functionPackageUri')), 'https://raw.githubusercontent.com/yaestkit/Sandbox-MDO/main/azure-app/artifacts/ANYRUN-Sandbox-MDO-FA.zip', parameters('functionPackageUri'))]",
+    "artifactUri": "[if(empty(parameters('functionPackageUri')), 'https://raw.githubusercontent.com/yaestkit/Sandbox-MDO/main/Microsoft%20Defender%20for%20Office/ANYRUN-Sandbox-MDO/azure-app/artifacts/ANYRUN-Sandbox-MDO-FA.zip', parameters('functionPackageUri'))]",
     "tags": {
       "AnyRunConnector": "MDO",
       "AnyRunInstance": "[parameters('instanceName')]"
