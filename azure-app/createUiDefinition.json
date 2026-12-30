@@ -6,7 +6,7 @@
     "config": {
       "isWizard": true,
       "basics": {
-        "description": "Deploy ANY.RUN Sandbox analysis for Microsoft Defender for Office 365.",
+        "description": "ANY.RUN Sandbox for Microsoft Defender for Office 365 (MDO) 0.7.44. Analyze new alerts automatically or start an analysis from an alert comment.",
         "subscription": {
           "resourceProviders": [
             "Microsoft.Web",
@@ -42,6 +42,15 @@
         }
       },
       {
+        "name": "instanceInfo",
+        "type": "Microsoft.Common.InfoBox",
+        "visible": true,
+        "options": {
+          "style": "Info",
+          "text": "The instance name appears in resource names such as anyrun-mdo-<instance>-<hash>-la. Use a unique name for a new installation. A second installation has its own history and can submit the same email twice."
+        }
+      },
+      {
         "name": "flexRegions",
         "type": "Microsoft.Solutions.ArmApiControl",
         "request": {
@@ -61,18 +70,120 @@
     ],
     "steps": [
       {
-        "name": "credentials",
-        "label": "Connections",
+        "name": "launch",
+        "label": "Launch mode",
         "elements": [
           {
-            "name": "entraRequirements",
+            "name": "triggerMode",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Launch mode",
+            "defaultValue": "Automatic (new alerts)",
+            "toolTip": "Process new Defender alerts automatically or wait for analyst commands in comments.",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Automatic (new alerts)",
+                  "value": "alerts"
+                },
+                {
+                  "label": "Comment (alert commands)",
+                  "value": "comment"
+                }
+              ]
+            }
+          },
+          {
+            "name": "targets",
+            "type": "Microsoft.Common.Section",
+            "label": "Analysis targets",
+            "visible": "[equals(steps('launch').triggerMode, 'alerts')]",
+            "elements": [
+              {
+                "name": "email",
+                "type": "Microsoft.Common.CheckBox",
+                "label": "Complete email (.eml)",
+                "defaultValue": true,
+                "toolTip": "Clear this option to select URLs or attachments."
+              },
+              {
+                "name": "urls",
+                "type": "Microsoft.Common.CheckBox",
+                "label": "URLs",
+                "defaultValue": false,
+                "visible": "[not(equals(steps('launch').targets.email, true))]",
+                "toolTip": "Analyze URLs from alert evidence. To also retrieve URLs from analyzed email records, grant SecurityAnalyzedMessage.Read.All in Microsoft Graph."
+              },
+              {
+                "name": "attachments",
+                "type": "Microsoft.Common.CheckBox",
+                "label": "Attachments",
+                "defaultValue": false,
+                "visible": "[not(equals(steps('launch').targets.email, true))]",
+                "toolTip": "Send the email's file attachments to ANY.RUN as separate objects."
+              },
+              {
+                "name": "targetDefault",
+                "type": "Microsoft.Common.InfoBox",
+                "options": {
+                  "style": "Warning",
+                  "text": "The complete email is analyzed when no targets are selected."
+                },
+                "visible": "[not(or(equals(steps('launch').targets.email, true), equals(steps('launch').targets.urls, true), equals(steps('launch').targets.attachments, true)))]"
+              }
+            ]
+          },
+          {
+            "name": "alertPollInterval",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Alert polling interval (minutes)",
+            "defaultValue": "5",
+            "visible": "[equals(steps('launch').triggerMode, 'alerts')]",
+            "toolTip": "Check for new MDO alerts every 1 to 60 minutes. Leave blank to use 5 minutes.",
+            "constraints": {
+              "required": false,
+              "regex": "^(?:[1-9]|[1-5][0-9]|60){0,1}$",
+              "validationMessage": "Enter a whole number from 1 to 60."
+            }
+          },
+          {
+            "name": "commentPollInterval",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Comment polling interval (minutes)",
+            "defaultValue": "1",
+            "visible": "[equals(steps('launch').triggerMode, 'comment')]",
+            "toolTip": "Check for commands in alert comments every 1 to 60 minutes. Leave blank to use 1 minute.",
+            "constraints": {
+              "required": false,
+              "regex": "^(?:[1-9]|[1-5][0-9]|60){0,1}$",
+              "validationMessage": "Enter a whole number from 1 to 60."
+            }
+          },
+          {
+            "name": "commands",
             "type": "Microsoft.Common.InfoBox",
+            "visible": "[equals(steps('launch').triggerMode, 'comment')]",
             "options": {
               "style": "Info",
-              "text": "ANY.RUN Sandbox for MDO 0.7.42. Use SecurityAlert.ReadWrite.All for alerts. Add Mail.Read for email or attachments, SecurityAnalyzedMessage.Read.All for analyzed email URLs and SecurityIncident.ReadWrite.All for incident comments or tags. Include all targets available through manual commands. For Audit or Block, add Ti.ReadWrite.All in WindowsDefenderATP. Grant admin consent.",
-              "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/README.md#application-permissions"
-            },
-            "visible": true
+              "text": "Post one command as the entire comment on an MDO alert.\n\nANYRUN EMAIL — analyze the complete email (.eml).\nANYRUN FILE — analyze supported attachments separately.\nANYRUN URL — analyze available links.\n\nTo check links and attachments, post two separate comments.",
+              "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/README.md#request-an-analysis-from-an-alert-comment"
+            }
+          }
+        ]
+      },
+      {
+        "name": "defender",
+        "label": "Defender for Office 365 access",
+        "elements": [
+          {
+            "name": "appRegistrationInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": true,
+            "options": {
+              "style": "Info",
+              "text": "In Microsoft Entra ID, open App registrations > New registration. Register a single-tenant app in the directory of the selected subscription. Copy the Application (client) ID from Overview. The connector uses the subscription’s tenant ID.",
+              "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/README.md#register-an-application-in-microsoft-entra-id"
+            }
           },
           {
             "name": "clientId",
@@ -83,6 +194,16 @@
               "required": true,
               "regex": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
               "validationMessage": "Enter the application ID as a GUID."
+            }
+          },
+          {
+            "name": "clientSecretInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": true,
+            "options": {
+              "style": "Info",
+              "text": "Under Certificates & secrets > Client secrets, create a client secret. Copy its Value before leaving the page. The Secret ID will not work.",
+              "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/README.md#create-a-client-secret"
             }
           },
           {
@@ -98,6 +219,96 @@
             },
             "options": {
               "hideConfirmation": false
+            }
+          },
+          {
+            "name": "graphInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": true,
+            "options": {
+              "style": "Info",
+              "text": "Open API permissions > Add a permission > Microsoft Graph > Application permissions. Add SecurityAlert.ReadWrite.All to read alerts and post results. Add SecurityIncident.ReadWrite.All for incident comments and tags, both enabled by default.",
+              "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/README.md#application-permissions"
+            }
+          },
+          {
+            "name": "mailInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[or(equals(steps('launch').triggerMode, 'comment'), equals(steps('launch').targets.email, true), equals(steps('launch').targets.attachments, true), not(equals(steps('launch').targets.urls, true)))]",
+            "options": {
+              "style": "Info",
+              "text": "Add Mail.Read for complete emails and attachments, including ANYRUN EMAIL and ANYRUN FILE in Comment mode. An organization-wide grant covers all mailboxes. See the guide for scoped access.",
+              "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/README.md#application-permissions"
+            }
+          },
+          {
+            "name": "linksInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[or(equals(steps('launch').triggerMode, 'comment'), and(not(equals(steps('launch').targets.email, true)), equals(steps('launch').targets.urls, true)))]",
+            "options": {
+              "style": "Info",
+              "text": "Add SecurityAnalyzedMessage.Read.All to retrieve additional URLs from Defender’s analyzed email records. Links already present in alert evidence do not require this permission.",
+              "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/README.md#application-permissions"
+            }
+          },
+          {
+            "name": "defenderIndicatorAction",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Indicator action",
+            "defaultValue": "Audit (alert on match)",
+            "toolTip": "Audit and Block require Defender for Endpoint and the WindowsDefenderATP Ti.ReadWrite.All application permission.",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "Audit (alert on match)",
+                  "value": "Audit"
+                },
+                {
+                  "label": "Block",
+                  "value": "Block"
+                },
+                {
+                  "label": "Do not import IOCs",
+                  "value": "Disabled"
+                }
+              ]
+            }
+          },
+          {
+            "name": "indicatorInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[not(equals(steps('defender').defenderIndicatorAction, 'Disabled'))]",
+            "options": {
+              "style": "Info",
+              "text": "Audit and Block import indicators into Microsoft Defender for Endpoint. Under APIs my organization uses > WindowsDefenderATP > Application permissions, add Ti.ReadWrite.All.",
+              "uri": "https://learn.microsoft.com/en-us/defender-endpoint/api/import-ti-indicators"
+            }
+          },
+          {
+            "name": "consentInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": true,
+            "options": {
+              "style": "Info",
+              "text": "Select Grant admin consent for your organization after adding the required application permissions.",
+              "uri": "https://github.com/yaestkit/Sandbox-MDO/blob/main/README.md#application-permissions"
+            }
+          }
+        ]
+      },
+      {
+        "name": "anyrun",
+        "label": "ANY.RUN Sandbox",
+        "elements": [
+          {
+            "name": "apiKeyInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": true,
+            "options": {
+              "style": "Info",
+              "text": "Enter your ANY.RUN Sandbox API key. Contact your ANY.RUN account manager or request access if you need a key.",
+              "uri": "https://any.run/demo/"
             }
           },
           {
@@ -132,7 +343,7 @@
             "type": "Microsoft.Common.DropDown",
             "label": "Analysis visibility",
             "defaultValue": "Bylink",
-            "toolTip": "Bylink lets anyone with the report link view the analysis. Choose Owner for private submissions or Byteam for team access.",
+            "toolTip": "Choose who can view the analysis.",
             "constraints": {
               "required": true,
               "allowedValues": [
@@ -150,139 +361,27 @@
                 }
               ]
             }
-          },
-          {
-            "name": "visibilityWarning",
-            "type": "Microsoft.Common.InfoBox",
-            "visible": "[equals(steps('credentials').privacyType, 'bylink')]",
-            "options": {
-              "style": "Warning",
-              "text": "Anyone with the link can view the analysis. Email content, attachments and URLs may contain sensitive information."
-            }
-          },
-          {
-            "name": "defenderIndicatorAction",
-            "type": "Microsoft.Common.DropDown",
-            "label": "Indicator action",
-            "defaultValue": "Audit (alert on match)",
-            "toolTip": "Audit and Block require Defender for Endpoint and the WindowsDefenderATP Ti.ReadWrite.All application permission.",
-            "constraints": {
-              "required": true,
-              "allowedValues": [
-                {
-                  "label": "Audit (alert on match)",
-                  "value": "Audit"
-                },
-                {
-                  "label": "Block",
-                  "value": "Block"
-                },
-                {
-                  "label": "Do not import IOCs",
-                  "value": "Disabled"
-                }
-              ]
-            }
           }
         ]
       },
       {
-        "name": "analysis",
-        "label": "MDO settings",
+        "name": "monitoring",
+        "label": "Monitoring",
         "elements": [
           {
-            "name": "triggerMode",
-            "type": "Microsoft.Common.DropDown",
-            "label": "Trigger mode",
-            "defaultValue": "Alerts (automatic)",
-            "toolTip": "Process new Defender alerts automatically or wait for analyst commands in comments.",
-            "constraints": {
-              "required": true,
-              "allowedValues": [
-                {
-                  "label": "Alerts (automatic)",
-                  "value": "alerts"
-                },
-                {
-                  "label": "Comment (manual)",
-                  "value": "comment"
-                }
-              ]
-            }
+            "name": "enableMonitoring",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "Enable monitoring",
+            "defaultValue": false,
+            "toolTip": "Create Application Insights and a Log Analytics workspace for Function App diagnostics."
           },
           {
-            "name": "commentNotice",
+            "name": "monitoringInfo",
             "type": "Microsoft.Common.InfoBox",
-            "visible": "[equals(steps('analysis').triggerMode, 'comment')]",
+            "visible": "[equals(steps('monitoring').enableMonitoring, true)]",
             "options": {
-              "style": "Warning",
-              "text": "Use ANYRUN EMAIL, ANYRUN FILE or ANYRUN URL in an alert comment. Anyone who can comment on an MDO alert under a display name can request paid analysis. The Block action can also block matching indicators in Defender for Endpoint."
-            }
-          },
-          {
-            "name": "targets",
-            "type": "Microsoft.Common.Section",
-            "label": "Analysis targets",
-            "visible": "[equals(steps('analysis').triggerMode, 'alerts')]",
-            "elements": [
-              {
-                "name": "email",
-                "type": "Microsoft.Common.CheckBox",
-                "label": "Complete email (.eml)",
-                "defaultValue": true,
-                "toolTip": "Clear this option to select URLs or attachments."
-              },
-              {
-                "name": "urls",
-                "type": "Microsoft.Common.CheckBox",
-                "label": "URLs",
-                "defaultValue": false,
-                "visible": "[not(equals(steps('analysis').targets.email, true))]",
-                "toolTip": "Analyze URLs from alert evidence. To also retrieve URLs from analyzed email records, grant SecurityAnalyzedMessage.Read.All in Microsoft Graph."
-              },
-              {
-                "name": "attachments",
-                "type": "Microsoft.Common.CheckBox",
-                "label": "Attachments",
-                "defaultValue": false,
-                "visible": "[not(equals(steps('analysis').targets.email, true))]",
-                "toolTip": "Send the email's file attachments to ANY.RUN as separate objects."
-              },
-              {
-                "name": "targetDefault",
-                "type": "Microsoft.Common.InfoBox",
-                "options": {
-                  "style": "Info",
-                  "text": "The complete email is analyzed when no targets are selected."
-                },
-                "visible": "[not(or(equals(steps('analysis').targets.email, true), equals(steps('analysis').targets.urls, true), equals(steps('analysis').targets.attachments, true)))]"
-              }
-            ]
-          },
-          {
-            "name": "alertPollInterval",
-            "type": "Microsoft.Common.TextBox",
-            "label": "Poll interval (minutes)",
-            "defaultValue": "5",
-            "visible": "[not(equals(steps('analysis').triggerMode, 'comment'))]",
-            "toolTip": "Check for new alerts or comments every 1 to 60 minutes.",
-            "constraints": {
-              "required": false,
-              "regex": "^(?:[1-9]|[1-5][0-9]|60){0,1}$",
-              "validationMessage": "Enter a whole number from 1 to 60."
-            }
-          },
-          {
-            "name": "commentPollInterval",
-            "type": "Microsoft.Common.TextBox",
-            "label": "Poll interval (minutes)",
-            "defaultValue": "1",
-            "visible": "[equals(steps('analysis').triggerMode, 'comment')]",
-            "toolTip": "Check for new alerts or comments every 1 to 60 minutes.",
-            "constraints": {
-              "required": false,
-              "regex": "^(?:[1-9]|[1-5][0-9]|60){0,1}$",
-              "validationMessage": "Enter a whole number from 1 to 60."
+              "style": "Info",
+              "text": "Monitoring creates Application Insights and a Log Analytics workspace with 30 days of retention. Azure monitoring charges may apply."
             }
           }
         ]
@@ -291,15 +390,16 @@
     "outputs": {
       "location": "[location()]",
       "instanceName": "[basics('instanceName')]",
-      "clientId": "[steps('credentials').clientId]",
-      "clientSecret": "[steps('credentials').clientSecret]",
-      "anyrunApiKey": "[steps('credentials').anyrunApiKey]",
-      "anyrunBaseDomain": "[steps('credentials').anyrunBaseDomain]",
-      "defenderIndicatorAction": "[steps('credentials').defenderIndicatorAction]",
-      "triggerMode": "[steps('analysis').triggerMode]",
-      "analysisTarget": "[if(equals(steps('analysis').targets.email, true), 'email', if(equals(steps('analysis').targets.urls, true), if(equals(steps('analysis').targets.attachments, true), 'urlsAndAttachments', 'urls'), if(equals(steps('analysis').targets.attachments, true), 'attachments', 'email')))]",
-      "pollIntervalMinutes": "[int(if(empty(coalesce(if(equals(steps('analysis').triggerMode, 'comment'), steps('analysis').commentPollInterval, steps('analysis').alertPollInterval), '')), if(equals(steps('analysis').triggerMode, 'comment'), '1', '5'), if(equals(steps('analysis').triggerMode, 'comment'), steps('analysis').commentPollInterval, steps('analysis').alertPollInterval)))]",
-      "analysis_opt_privacy_type": "[steps('credentials').privacyType]"
+      "clientId": "[steps('defender').clientId]",
+      "clientSecret": "[steps('defender').clientSecret]",
+      "anyrunApiKey": "[steps('anyrun').anyrunApiKey]",
+      "anyrunBaseDomain": "[steps('anyrun').anyrunBaseDomain]",
+      "defenderIndicatorAction": "[steps('defender').defenderIndicatorAction]",
+      "triggerMode": "[steps('launch').triggerMode]",
+      "analysisTarget": "[if(equals(steps('launch').targets.email, true), 'email', if(equals(steps('launch').targets.urls, true), if(equals(steps('launch').targets.attachments, true), 'urlsAndAttachments', 'urls'), if(equals(steps('launch').targets.attachments, true), 'attachments', 'email')))]",
+      "pollIntervalMinutes": "[int(if(empty(coalesce(if(equals(steps('launch').triggerMode, 'comment'), steps('launch').commentPollInterval, steps('launch').alertPollInterval), '')), if(equals(steps('launch').triggerMode, 'comment'), '1', '5'), if(equals(steps('launch').triggerMode, 'comment'), steps('launch').commentPollInterval, steps('launch').alertPollInterval)))]",
+      "analysis_opt_privacy_type": "[steps('anyrun').privacyType]",
+      "enableMonitoring": "[steps('monitoring').enableMonitoring]"
     }
   }
 }

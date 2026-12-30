@@ -6,7 +6,7 @@ MAX_TIMEOUT = 600
 MIN_TIMEOUT = 60
 WINDOWS_64_BIT = 64
 GENERAL_DEFAULTS = {
-    'opt_timeout': 120,
+    'opt_timeout': 240,
     'opt_privacy_type': 'owner',
     'opt_automated_interactivity': True,
     'env_locale': 'en-US',
@@ -44,7 +44,6 @@ PLATFORM_DEFAULTS = {
 PROFILE_FIELDS = {
     name: {key: f'{name}_{key}' for key in defaults} for name, defaults in PLATFORM_DEFAULTS.items()
 }
-PROFILE_FIELDS['linux']['env_os'] = 'env_version'
 DESIGNER_GROUPS = {
     'ANY.RUN_general_analysis_options': {
         'env_os': 'windows',
@@ -97,6 +96,17 @@ class InvalidWindowsProfile(ValueError):
 def _is_vm_profile(options):
     # Flat Linux SDK options also use env_os, with a distribution as its value.
     return 'env_os' in options and options['env_os'] not in PLATFORM_CHOICES['linux']['env_os']
+
+
+def designer_options(options):
+    # Older Logic Apps stored the Linux distribution as env_version. In flat
+    # Windows SDK options that same name still identifies the Windows version.
+    if _is_vm_profile(options) and 'env_version' in options:
+        if 'linux_env_os' in options:
+            raise ValueError('Specify only linux_env_os for the Linux distribution')
+        options = options.copy()
+        options['linux_env_os'] = options.pop('env_version')
+    return options
 
 
 def merge_options(base, options):
@@ -174,6 +184,7 @@ def normalize(options):
         # Also reads flat options already saved in job and selection checkpoints.
         return _validate(options, 'linux' if 'env_os' in options else 'windows')
 
+    options = designer_options(options)
     if set(options) - DESIGNER_FIELDS:
         raise ValueError('Unsupported analysis option; see README')
     platform = options['env_os']

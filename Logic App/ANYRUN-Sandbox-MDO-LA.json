@@ -12,13 +12,13 @@
     },
     "analysis_opt_timeout": {
       "type": "int",
-      "defaultValue": 120,
+      "defaultValue": 240,
       "minValue": 60,
       "maxValue": 600
     },
     "analysis_opt_privacy_type": {
       "type": "string",
-      "defaultValue": "owner",
+      "defaultValue": "bylink",
       "allowedValues": [
         "owner",
         "byteam",
@@ -139,7 +139,7 @@
         "Internet Explorer"
       ]
     },
-    "analysis_env_version": {
+    "analysis_linux_env_os": {
       "type": "string",
       "defaultValue": "ubuntu",
       "allowedValues": [
@@ -435,9 +435,9 @@
               "inputs": {
                 "variables": [
                   {
-                    "name": "env_version",
+                    "name": "linux_env_os",
                     "type": "string",
-                    "value": "[parameters('analysis_env_version')]"
+                    "value": "[parameters('analysis_linux_env_os')]"
                   },
                   {
                     "name": "linux_obj_ext_startfolder",
@@ -594,7 +594,7 @@
                     "windows_obj_ext_cmd": "@variables('windows_obj_ext_cmd')",
                     "windows_obj_force_elevation": "@variables('windows_obj_force_elevation')",
                     "windows_obj_ext_browser": "@variables('windows_obj_ext_browser')",
-                    "env_version": "@variables('env_version')",
+                    "linux_env_os": "@variables('linux_env_os')",
                     "linux_obj_ext_startfolder": "@variables('linux_obj_ext_startfolder')",
                     "linux_obj_ext_cmd": "@variables('linux_obj_ext_cmd')",
                     "linux_run_as_root": "@variables('linux_run_as_root')",

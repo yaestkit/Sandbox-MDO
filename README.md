@@ -18,12 +18,12 @@ ANY.RUN posts the verdict, threat score, and a link to the interactive report in
 
 ## How it works
 
-Choose a trigger mode during [installation](#installation).
+Choose a launch mode during [installation](#installation).
 
-| Trigger mode | How analysis starts |
+| Launch mode | How analysis starts |
 | --- | --- |
-| **Alerts (automatic)** | The connector checks for new MDO alerts every 5 minutes by default. When an alert matches your filters, ANY.RUN analyzes the objects you selected during setup. |
-| **Comment (manual)** | The connector checks for analyst commands every minute by default. You choose what to analyze in each alert. |
+| **Automatic (new alerts)** | The connector checks for new MDO alerts every 5 minutes by default. When an alert matches your filters, ANY.RUN analyzes the objects you selected during setup. |
+| **Comment (alert commands)** | The connector checks for analyst commands every minute by default. You choose what to analyze in each alert. |
 
 ### Request an analysis from an alert comment
 
@@ -125,20 +125,22 @@ Select **Grant admin consent** for your organization. In **Comment** mode, inclu
 
 > **For your first test**
 >
-> Choose **Comment (manual)**, **Owner**, and **Do not import IOCs**. The default **Alerts (automatic)** mode can submit complete emails as soon as the connector starts. In Comment mode, anyone who can post an alert comment under a display name can request paid analysis and trigger the selected indicator action.
+> Choose **Comment (alert commands)**, **Owner**, and **Do not import IOCs**. The default **Automatic (new alerts)** mode can submit complete emails as soon as the connector starts. In Comment mode, anyone who can post an alert comment under a display name can request paid analysis and trigger the selected indicator action.
 
 [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fyaestkit%2FSandbox-MDO%2Fmain%2Fazure-app%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fyaestkit%2FSandbox-MDO%2Fmain%2Fazure-app%2FcreateUiDefinition.json)
 
 1. Select **Deploy to Azure**. On **Basics**, select your subscription, create a resource group, choose a region, and enter an instance name.
-2. On **Connections**, enter the **Application (client) ID**, **Client secret**, and **ANY.RUN Sandbox API key**. Keep **ANY.RUN Base domain** set to `any.run` unless ANY.RUN provided another domain.
-3. Choose **Analysis visibility**. With **Bylink** (default), anyone with the link can view the analysis, including sensitive email content. Select **Owner** for private analysis or **Byteam** for team access.
-4. Choose an **Indicator action**. **Audit (alert on match)** is selected by default. Choose **Block** to block matching indicators or **Do not import IOCs** to skip import.
-5. On **MDO settings**, choose your **Trigger mode**. In **Comment (manual)** mode, each command specifies what to analyze. In **Alerts (automatic)** mode, select **Analysis targets**. To analyze **URLs**, **Attachments**, or both separately, clear **Complete email (.eml)** first. If you leave all targets unchecked, the connector submits the complete email.
+2. On **Launch mode**, choose **Automatic (new alerts)** or **Comment (alert commands)**.
+   - **Automatic** checks for new alerts every 5 minutes by default. Under **Analysis targets**, clear **Complete email (.eml)** to select **URLs**, **Attachments**, or both. If you leave all targets unchecked, the connector submits the complete email. Adjust **Alert polling interval (minutes)** if needed.
+   - **Comment** checks for [analyst commands](#request-an-analysis-from-an-alert-comment) every minute by default. Adjust **Comment polling interval (minutes)** if needed.
+3. On **Defender for Office 365 access**, enter the **Application (client) ID** and **Client secret** from the subscription’s tenant. Choose an **Indicator action**. **Audit (alert on match)** is selected by default. Choose **Block** to block matching indicators or **Do not import IOCs** to skip import. Check the [application permissions](#application-permissions) for your selections and grant admin consent.
+4. On **ANY.RUN Sandbox**, enter the **ANY.RUN Sandbox API key**. Keep **ANY.RUN Base domain** set to `any.run` unless ANY.RUN provided another domain. Under **Analysis visibility**, choose who can view the analysis. **Bylink** (default) lets anyone with the link view the analysis, including sensitive email content. Select **Owner** for private analysis or **Byteam** for team access.
+5. On **Monitoring**, leave **Enable monitoring** unchecked (default) or select it to create Application Insights and a Log Analytics workspace for Function App diagnostics. Azure monitoring charges may apply.
 6. Select **Review + create** > **Create**.
 
 ### Verify the installation
 
-After deployment, wait for the first polling cycle in **Comment** mode. Open a recent MDO alert containing a link approved for testing. Add `ANYRUN URL` as a new alert comment. Check **Comments & history** for the [analysis results](#analysis-results). A new analysis uses Sandbox credits. If you chose **Alerts (automatic)**, check the next matching alert created after setup instead.
+After deployment, wait for the first polling cycle in **Comment** mode. Open a recent MDO alert containing a link approved for testing. Add `ANYRUN URL` as a new alert comment. Check **Comments & history** for the [analysis results](#analysis-results). A new analysis uses Sandbox credits. If you chose **Automatic (new alerts)**, check the next matching alert created after setup instead.
 
 ## Change your settings
 
@@ -146,12 +148,18 @@ In the Azure portal, open the connector’s Logic App and go to **Development To
 
 | Action | What you can change |
 | --- | --- |
-| **MDO source and object settings** | Trigger mode, automatic analysis targets, polling interval, maximum number of objects per request, URL exclusions, incident comments, and incident tags. |
+| **MDO source and object settings** | Launch mode, automatic analysis targets, polling interval, maximum number of objects per request, URL exclusions, incident comments, and incident tags. |
 | **MDO alert filters** | Alert titles, severity, mail direction, and excluded reporters for automatic analysis. |
 | **ANY.RUN general analysis options** | Analysis duration, visibility, network settings, and operating system. |
 | **ANY.RUN Windows analysis options** and **ANY.RUN Linux analysis options** | Operating system version and launch settings. |
 
-![Trigger mode and analysis targets in MDO source and object settings](images/logic-app-settings.png)
+![Launch mode and analysis targets in MDO source and object settings](images/logic-app-settings.png)
+
+### Sandbox analysis settings
+
+In **ANY.RUN general analysis options**, `opt_timeout` defaults to 240 seconds. Set `opt_privacy_type` to `owner`, `byteam`, or `bylink` (the deployment default). To use Linux, select `linux` for `env_os` and set `linux_env_os` under **ANY.RUN Linux analysis options** to `ubuntu` (default) or `debian`.
+
+Earlier saved profiles using `env_version` for the Linux distribution are still supported. If your ARM parameter file specifies `analysis_env_version`, rename it to `analysis_linux_env_os`. Review your settings before saving a redeployed Logic App.
 
 ### MDO settings
 
@@ -160,10 +168,10 @@ Open **MDO source and object settings** for the first eight variables and **MDO 
 | Variable | What it controls | Values and examples | Default |
 | --- | --- | --- | --- |
 | `trigger_mode` | How analysis starts. | `alerts` for new alerts or `comment` for analyst commands. | `alerts` |
-| `analysis_targets` | What to submit in **Alerts** mode. In **Comment** mode, each command selects its own target. | `["email"]` for the complete message, `["urls"]`, `["attachments"]`, or `["urls", "attachments"]`. | `["email"]` |
+| `analysis_targets` | What to submit in **Automatic** mode. In **Comment** mode, each command selects its own target. | `["email"]` for the complete message, `["urls"]`, `["attachments"]`, or `["urls", "attachments"]`. | `["email"]` |
 | `max_objects_per_alert` | Maximum number of objects per request. Links and attachments share the limit when selected together. Each valid command has its own limit. | `1`–`100` | `5` |
 | `url_exclusion_regex` | Skips matching links when analyzing URLs in either mode. The full email still contains its original links. | Up to 30 case-insensitive patterns, each up to 256 characters. Example `["^https?://example[.]com/"]` | `[]` |
-| `poll_interval_minutes` | How often the connector checks for new alerts or commands. | `1`–`60` minutes | `5` in **Alerts**, `1` in **Comment** |
+| `poll_interval_minutes` | How often the connector checks for new alerts or commands. | `1`–`60` minutes | `5` in **Automatic**, `1` in **Comment** |
 | `lookback_hours` | In **Comment** mode, the connector rechecks alerts created within this time window for missed commands. | `1`–`168` hours | `24` |
 | `incident_comments` | Posts an analysis summary to the linked Defender incident. Alert comments are independent. | `true` or `false` | `true` |
 | `incident_tags` | Adds a verdict tag such as `ANY.RUN: Malicious` to the linked incident. | `true` or `false` | `true` |
@@ -172,7 +180,7 @@ Open **MDO source and object settings** for the first eight variables and **MDO 
 | `mail_directions` | Selects messages by mail direction. | `inbound`, `outbound`, or `intraorg` (internal). Example `["inbound", "intraorg"]` | `[]` |
 | `excluded_reporters` | Skips an alert only when all users who reported the message are on this list. | Reporter email addresses, for example `["soc@contoso.com"]`. | `[]` |
 
-The four alert filters apply only in **Alerts** mode. Matching ignores case. Leave a filter set to `[]` to disable it.
+The four alert filters apply only in **Automatic** mode. Matching ignores case. Leave a filter set to `[]` to disable it.
 
 ### Switch from manual to automatic analysis
 

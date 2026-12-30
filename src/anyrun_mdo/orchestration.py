@@ -5,7 +5,12 @@ import os
 import uuid
 from dataclasses import replace
 
-from .analysis_options import DESIGNER_FIELDS, merge_options, validate_profile_vm
+from .analysis_options import (
+    DESIGNER_FIELDS,
+    designer_options,
+    merge_options,
+    validate_profile_vm,
+)
 from .artifacts import fingerprint, valid_graph_id
 from .config import ALERT_FILTER_FIELDS
 from .incremental import observe
@@ -49,7 +54,7 @@ def _updates(base, data):
             continue
         if key == 'trigger_mode':
             if not isinstance(value, str):
-                raise ValueError('Trigger mode must be Alerts or Comment')
+                raise ValueError('Launch mode must be alerts (Automatic) or comment (Comment)')
             value = value.strip().lower()
         if key in BOOLEAN_FIELDS and type(value) is not bool:
             raise ValueError('Workflow flags must be boolean')
@@ -71,7 +76,10 @@ class Coordinator:
 
     def _new_profile(self, data):
         settings = configured(self.base, data, saving=True)
-        if set(data) != FIELDS or set(data['analysis_options']) != DESIGNER_FIELDS:
+        if (
+            set(data) != FIELDS
+            or set(designer_options(data['analysis_options'])) != DESIGNER_FIELDS
+        ):
             raise IncompleteProfile(
                 'Send the full configuration including all analysis_options. '
                 'Use the configuration object from GET /api/configuration.'
